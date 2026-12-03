@@ -176,6 +176,50 @@ subscriptions:
             updated_at: '2026-09-27T04:42:55.905674+00:00'
       updated_at: '2026-09-27T04:40:55.030Z'
       paused: true
+    - tag: EM-sidechan
+      description: 请帮我找找电磁侧信道泄露数据相关的研究
+      enabled: true
+      paper_sources:
+        - arxiv
+        - biorxiv
+      keywords:
+        - keyword: electromagnetic side channel
+          keyword_cn: 电磁侧信道
+          query: research on electromagnetic side-channel leakage and analysis
+        - keyword: side-channel leakage
+          keyword_cn: 侧信道泄露
+          query: studies of side-channel leakage data and information exposure
+        - keyword: electromagnetic leakage
+          keyword_cn: 电磁泄露
+          query: electromagnetic leakage signals and data acquisition
+        - keyword: side-channel analysis
+          keyword_cn: 侧信道分析
+          query: side-channel analysis methods for electromagnetic leakage
+        - keyword: leakage data
+          keyword_cn: 泄露数据
+          query: leakage data collection and dataset construction for side-channel research
+      intent_queries:
+        - query: Research on electromagnetic side channel leakage data acquisition and analysis methods
+          query_cn: 电磁侧信道泄露数据采集与分析方法研究
+          enabled: true
+          source: manual
+          note: ''
+        - query: Studies of electromagnetic emanations and side channel leakage datasets
+          query_cn: 电磁辐射与侧信道泄露数据集研究
+          enabled: true
+          source: manual
+          note: ''
+        - query: Methods for detecting and evaluating electromagnetic side channel information leakage
+          query_cn: 电磁侧信道信息泄露检测与评估方法
+          enabled: true
+          source: manual
+          note: ''
+        - query: Surveys and benchmarks for electromagnetic side channel leakage research
+          query_cn: 电磁侧信道泄露研究的综述与基准
+          enabled: true
+          source: manual
+          note: ''
+      updated_at: '2026-12-03T14:43:32.737Z'
 source_backends:
   arxiv:
     papers_table: arxiv_papers
