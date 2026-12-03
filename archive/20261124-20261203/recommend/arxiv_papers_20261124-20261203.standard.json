@@ -1,0 +1,55 @@
+{
+  "mode": "standard",
+  "generated_at": "2026-12-03T15:12:46.069174+00:00",
+  "stats": {
+    "mode": "standard",
+    "tag_count": 1,
+    "deep_divecandidates": 1,
+    "deep_cap": 6,
+    "deep_selected": 1,
+    "quick_candidates": 0,
+    "quick_skim_target": 11,
+    "quick_selected": 0
+  },
+  "deep_dive": [
+    {
+      "id": "2611.32652v1",
+      "source": "arxiv",
+      "title": "Power Side-Channel Evaluation using Multi-FPGA Systems",
+      "abstract": "Complex out-of-order processors are difficult to evaluate for power side-channel leakage before tapeout. A single FPGA often lacks sufficient capacity, whereas conventional CAD-based analysis is too slow to support the large numbers of traces required by practical attacks. Multi-FPGA emulation provides greater capacity, but existing partitioning schemes are not security-aware and thus results in poor attack performance. This work presents Scissors, a security-aware multi-FPGA partitioning approach for pre-silicon power side-channel evaluation of complex out-of-order processors. Scissors uses side-channel vulnerability factor (SVF) analysis to identify signals correlated with the secret key. It then keeps strongly key-correlated signals confined to one FPGA partition (measured) while moving rest of the signals to the other FPGAs (support), improving the observability of the side-channel information. We evaluate Scissors through RTL simulations and physical measurements on a two-U200 FPGA testbed, using frequency-domain CPA with a Hamming-weight leakage model. RTL ablation shows that only 68-71 high-SVF signals dominate key recovery process. For a single-core processor (SingleBOOM), Scissors recovers the key with 12,000 traces, compared with 49,000 for the unpartitioned design and 43,000 for TritonPart, while improving correct-key correlation by $2.83\\times$. For a quad-core processor (QuadBOOM), which exceeds the capacity of the CW340 single-FPGA platform, Scissors reduces the required traces from 111,000 to 66,000 and improves correlation by $1.48\\times$ over TritonPart. Scissors also reduces QuadBOOM RTL-to-bitstream generation from 61 h 39 min to 6 h 40 min, a $9.25\\times$ speedup. These results show that security-aware partitioning improves leakage observability and attack performance while substantially reducing implementation time for complex processors against the baseline method.",
+      "authors": [
+        "Yaswanth Tavva",
+        "Geng Luo",
+        "Trevor E. Carlson",
+        "Li-Shiuan Peh"
+      ],
+      "primary_category": "cs.CR",
+      "categories": [
+        "cs.CR",
+        "cs.AR"
+      ],
+      "published": "2026-11-24T14:09:36+00:00",
+      "link": "https://arxiv.org/pdf/2611.32652v1",
+      "tags": [
+        "keyword:EM-sidechan",
+        "query:EM-sidechan"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "security-aware multi-FPGA power side-channel leakage evaluation",
+      "llm_evidence_cn": "安全感知的多FPGA功耗侧信道泄露评估",
+      "llm_evidence": "安全感知的多FPGA功耗侧信道泄露评估",
+      "canonical_evidence": "安全感知的多FPGA功耗侧信道泄露评估",
+      "llm_tldr_en": "Pre-silicon power side-channel evaluation of out-of-order processors is limited by single-FPGA capacity and slow CAD analysis. Scissors uses side-channel vulnerability factor analysis to confine key-correlated signals in one FPGA partition, improving attack performance while scaling capacity.",
+      "llm_tldr_cn": "针对复杂乱序处理器在流片前难以评估功耗侧信道泄露、单FPGA容量不足且CAD分析过慢的问题，论文提出Scissors安全感知多FPGA划分方法。该方法利用侧信道脆弱性因子分析识别与密钥强相关的信号，并将其约束在同一分区内以减少泄露扩散。实验表明该方案在扩大仿真容量的同时显著提升预硅侧信道攻击性能，为复杂处理器的泄露评估提供了可扩展工具。",
+      "llm_tldr": "针对复杂乱序处理器在流片前难以评估功耗侧信道泄露、单FPGA容量不足且CAD分析过慢的问题，论文提出Scissors安全感知多FPGA划分方法。该方法利用侧信道脆弱性因子分析识别与密钥强相关的信号，并将其约束在同一分区内以减少泄露扩散。实验表明该方案在扩大仿真容量的同时显著提升预硅侧信道攻击性能，为复杂处理器的泄露评估提供了可扩展工具。",
+      "llm_tags": [
+        "query:em-sidechan"
+      ],
+      "matched_query_tag": "query:em-sidechan",
+      "matched_query_text": "Methods for detecting and evaluating electromagnetic side channel information leakage",
+      "matched_requirement_id": "req-8",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "quick_skim": []
+}

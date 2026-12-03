@@ -1,0 +1,25 @@
+{
+  "date": "20261124-20261203",
+  "date_label": "2026-11-24 ~ 2026-12-03",
+  "generated_at": "2026-12-03 15:14:53 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2611.32652v1",
+      "route": "20261124-20261203/2611.32652v1-power-side-channel-evaluation-using-multi-fpga-systems",
+      "title": "Power Side-Channel Evaluation using Multi-FPGA Systems",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "em-sidechan"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "安全感知的多FPGA功耗侧信道泄露评估",
+      "first_seen_at": "2026-12-03 15:14:53 UTC",
+      "updated_at": "2026-12-03 15:14:53 UTC"
+    }
+  ]
+}

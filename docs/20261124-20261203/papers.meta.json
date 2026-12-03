@@ -1,0 +1,24 @@
+{
+  "label": "2026-11-24 ~ 2026-12-03",
+  "date": "2026-11-24 ~ 2026-12-03",
+  "generated_at": "2026-12-03T15:14:54",
+  "count": 1,
+  "papers": [
+    {
+      "paper_id": "20261124-20261203/2611.32652v1-power-side-channel-evaluation-using-multi-fpga-systems",
+      "section": "deep",
+      "title_en": "Power Side-Channel Evaluation using Multi-FPGA Systems",
+      "authors": "Yaswanth Tavva, Geng Luo, Trevor E. Carlson, Li-Shiuan Peh",
+      "date": "2026-11-24",
+      "pdf": "https://arxiv.org/pdf/2611.32652v1",
+      "score": "8.0",
+      "evidence": "安全感知的多FPGA功耗侧信道泄露评估",
+      "tldr": "复杂乱序处理器流片前功耗侧信道评估受限于单FPGA容量和CAD分析速度。Scissors利用侧信道脆弱性因子识别密钥相关信号，将强相关信号约束在一个FPGA分区、其余移至支撑分区，实现安全感知的多FPGA划分。SingleBOOM仅需1.2万条功耗迹恢复密钥，QuadBOOM从11.1万降至6.6万条，实现时间缩短9.25倍。结果表明该方法提升泄漏可观测性与攻击性能，为复杂处理器预硅评估提供可行路径。",
+      "tags": "query:em-sidechan",
+      "abstract_en": "Complex out-of-order processors are difficult to evaluate for power side-channel leakage before tapeout. A single FPGA often lacks sufficient capacity, whereas conventional CAD-based analysis is too slow to support the large numbers of traces required by practical attacks. Multi-FPGA emulation provides greater capacity, but existing partitioning schemes are not security-aware and thus results in poor attack performance. This work presents Scissors, a security-aware multi-FPGA partitioning approach for pre-silicon power side-channel evaluation of complex out-of-order processors. Scissors uses side-channel vulnerability factor (SVF) analysis to identify signals correlated with the secret key. It then keeps strongly key-correlated signals confined to one FPGA partition (measured) while moving rest of the signals to the other FPGAs (support), improving the observability of the side-channel information. We evaluate Scissors through RTL simulations and physical measurements on a two-U200 FPGA testbed, using frequency-domain CPA with a Hamming-weight leakage model. RTL ablation shows that only 68-71 high-SVF signals dominate key recovery process. For a single-core processor (SingleBOOM), Scissors recovers the key with 12,000 traces, compared with 49,000 for the unpartitioned design and 43,000 for TritonPart, while improving correct-key correlation by $2.83\\times$. For a quad-core processor (QuadBOOM), which exceeds the capacity of the CW340 single-FPGA platform, Scissors reduces the required traces from 111,000 to 66,000 and improves correlation by $1.48\\times$ over TritonPart. Scissors also reduces QuadBOOM RTL-to-bitstream generation from 61 h 39 min to 6 h 40 min, a $9.25\\times$ speedup. These results show that security-aware partitioning improves leakage observability and attack performance while substantially reducing implementation time for complex processors against the baseline method.",
+      "source": "arxiv",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "errors": []
+}

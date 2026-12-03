@@ -1,0 +1,1904 @@
+Power Side-Channel Evaluation using Multi-FPGA Systems
+Yaswanth Tavva
+National University of Singapore
+Singapore
+yaswanth@u.nus.edu
+Geng Luo
+National University of Singapore
+Singapore
+luo.geng@u.nus.edu
+Trevor E. Carlson
+National University of Singapore
+Singapore
+tcarlson@nus.edu.sg
+Li-Shiuan Peh
+National University of Singapore
+Singapore
+peh@nus.edu.sg
+Abstract
+Complex out-of-order processors are difficult to evaluate for power
+side-channel leakage before tapeout. A single FPGA often lacks
+sufficient capacity, whereas conventional CAD-based analysis is too
+slow to support the large numbers of traces required by practical
+attacks. Multi-FPGA emulation provides greater capacity, but exist-
+ing partitioning schemes are not security-aware and thus results in
+poor attack performance.
+This work presents Scissors, a security-aware multi-FPGA par-
+titioning approach for pre-silicon power side-channel evaluation
+of complex out-of-order processors. Scissors uses side-channel
+vulnerability factor (SVF) analysis to identify signals correlated
+with the secret key. It then keeps strongly key-correlated signals
+confined to one FPGA partition (measured) while moving rest of the
+signals to the other FPGAs (support), improving the observability
+of the side-channel information.
+We evaluate Scissors through RTL simulations and physical mea-
+surements on a two-U200 FPGA testbed, using frequency-domain
+CPA with a Hamming-weight leakage model. RTL ablation shows
+that only 68–71 high-SVF signals dominate key recovery process.
+For a single-core processor (SingleBOOM), Scissors recovers the
+key with 12,000 traces, compared with 49,000 for the unpartitioned
+design and 43,000 for TritonPart (baseline partitioning method),
+while improving correct-key correlation by 2.83×. For a quad-core
+processor (QuadBOOM), which exceeds the capacity of the CW340
+single-FPGA platform, Scissors reduces the required traces from
+111,000 to 66,000 and improves correlation by 1.48× over TritonPart.
+Scissors also reduces QuadBOOM RTL-to-bitstream generation
+from 61 h 39 min to 6 h 40 min, a 9.25× speedup. These results show
+that security-aware partitioning improves leakage observability and
+attack performance while substantially reducing implementation
+time for complex processors against the baseline method.
+1
+Introduction
+1.1
+Out-of-Order Processors as Side-Channel
+Targets
+Physical side-channel research has traditionally focused on crypto-
+graphic accelerators and in-order cores [8, 37, 57]. Recent studies,
+however, have demonstrated that complex out-of-order (OoO) pro-
+cessors also exhibit exploitable leakage [10, 23]. Understanding this
+leakage is increasingly important as OoO processors are adopted
+in high-assurance and edge-computing systems [19].
+FPGA-2
+FPGA-1
+FF1
+0.2
+A
+0.9
+B
+0.8
+FF2
+0.7
+C
+0.3
+D
+0.1
+power
+sensor
+(a) Conventional partitioning
+FPGA-2
+FPGA-1
+FF1
+0.2
+A
+0.9
+B
+0.8
+FF2
+0.7
+C
+0.3
+D
+0.1
+power
+sensor
+(b) SCISSORS: security-aware
+high leakage score
+low leakage score
+measured FPGA
+Figure 1: Multi-FPGA partitioning of an example circuit.
+(a) Conventional partitioning cuts for utilization, timing and
+inter-FPGA communication. (b) Scissors cuts by SVF score,
+keeping the high-scoring blocks on the measured FPGA.
+OoO processors involve many microarchitectural events, such as
+speculation, dynamic scheduling, physical-register allocation, for-
+warding, and caching. These events mix secret-dependent switching
+with large amounts of unrelated background activity. As a result,
+leakage from secret computation is harder to observe, and therefore
+additional traces are required to successfully extract the secret key.
+For example, our results show that a SiFive quad-core CPU requires
+up to 100k traces to extract the unprotected AES-128 key (Section 6),
+while prior work on 8-stage [8] and 13-stage [37] in-order CPUs
+could extract the secret within 10k traces.
+Existing methods do not support scalable pre-silicon leakage
+evaluation for large OoO processors. First, software-level analysis
+does not have visibility into hardware events, and thus cannot
+capture where secret values influence switching in the hardware.
+Second, CAD-based simulation exposes switching activity, but it
+is too slow for trace-heavy attacks on large OoO designs, for the
+thousands [10] to millions [36] of traces typically needed. Finally,
+FPGA emulation provides an alternative evaluation that enables
+faster execution and the collection of physical measurements, but
+often cannot fit an OoO processor within a single device.
+1.2
+Multi-FPGA Emulation and the Role of
+Partitioning
+Multi-FPGA emulation [9, 15, 16, 25, 26, 32, 39, 43, 53, 60, 61] pro-
+vides a practical path for OoO processors that exceed the capacity
+of a single device. Partitioning methods such as min-cut and Tri-
+tonPart [12] enable this approach by addressing FPGA capacity
+constraints, but they are not designed for side-channel measure-
+ments and introduce unintended side effects. For example, they
+influence logic placement, distribute signals across devices, and
+arXiv:2611.32652v1  [cs.CR]  24 Nov 2026
+
+
+Tavva et al.
+determine which signals and logic remain together [55, 63]. As a
+result, they unintentionally change how key-dependent and other
+activity combine in measured traces. Consequently, functionally
+equivalent partitions can exhibit different leakage characteristics
+and attack outcomes, either requiring more traces or allowing re-
+covery of only a subset of the key bytes, pointing to the need for
+security-aware partitioning. As Figure 1(a) shows, conventional
+partitioning can leave a block with a high leakage score (A) off the
+measured FPGA, whereas Scissors keeps such blocks on the same
+board (Figure 1(b)). We present the overview in the subsequent
+section.
+1.3
+Overview of Approach
+We develop Scissors, a multi-FPGA pre-silicon power side-channel
+analysis (SCA) evaluation framework of complex designs. Our
+framework uses FPGA emulation to collect physically measured
+traces and supports designs that exceed the capacity of single-FPGA
+platforms.
+We decompose the power trace measured on one FPGA into
+security-relevant switching activity, unrelated switching activity,
+and measurement noise:
+𝑃(𝑡) = 𝑃𝑘(𝑡) + 𝑃𝑜(𝑡) + 𝜂(𝑡),
+(1)
+where 𝑃𝑘(𝑡) represents activity correlated with the key hypothe-
+sis, 𝑃𝑜(𝑡) represents other unrelated microarchitectural activity, and
+𝜂(𝑡) represents measurement noise. CPA attempts to distinguish
+𝑃𝑘(𝑡), while 𝑃𝑜(𝑡) and 𝜂(𝑡) obscure this relationship and increase
+the number of traces required for key recovery.
+Conventional partitioning optimizes resource utilization, timing,
+and inter-FPGA communication without considering this leakage
+composition [12, 27, 47]. It can therefore move key-correlated logic
+off the measured FPGA, shrinking 𝑃𝑘(𝑡), or keep unrelated logic
+on it, inflating 𝑃𝑜(𝑡) (Figure 1(a)). Both outcomes weaken leakage
+observability and increase key-recovery effort.
+To avoid this degradation, Scissors incorporates side-channel in-
+formation directly into the partitioning process. It uses side-channel
+vulnerability factor (SVF) [18] analysis to rank OoO-core signals
+according to their relevance to the attack hypothesis. Our results
+show that applying the baseline partitioner, TritonPart [12], can
+scramble how this activity appears in the measurements, requir-
+ing 3.58× as many traces as Scissors. Because TritonPart is not
+security aware and therefore has no knowledge of where these
+signals should be placed. Scissors instead retains secret-dependent
+signals in the measured FPGA power domain and moves weakly
+correlated activity to the support FPGAs, preserving the observ-
+ability of key-dependent activity. Security awareness is therefore
+necessary because functionally equivalent partitions can expose
+substantially different mixtures of key-correlated and unrelated
+switching. Following worst-case side-channel evaluation practice,
+Scissors favors leakage observability rather than allowing inciden-
+tal unrelated activity to be mistaken for security [6]. We note that
+Scissors does not eliminate physical measurement noise or alter
+processor functionality.
+Figure 5 shows, unrelated signals alone do not enable key recov-
+ery, but they degrade CPA performance when measured together
+with leakage-relevant signals.
+We evaluate Scissors on XeonBOOM and QuadBOOM (Table 3)
+as representative complex OoO processors running unprotected
+AES. The evaluation uses correlation power analysis (CPA), key-
+rank convergence, measurements to disclosure (MtD), and imple-
+mentation overhead to quantify trace quality, attack performance,
+and emulation cost. Overall, Scissors converts signal-level leakage
+estimates into security-aware partitioning constraints for RTL de-
+signs that require multiple FPGAs. The approach therefore applies
+to other complex processors, including data-center CPUs, as well as
+to security-sensitive RTL blocks such as cryptographic accelerators.
+This paper makes the following contributions:
+• We introduce Scissors, an SVF-guided, security-aware multi-
+FPGA partitioning methodology for pre-silicon power-SCA
+evaluation of complex OoO processors. Scissors maps leakage-
+relevant logic to the FPGA that is used for security measure-
+ment and distributes the remaining logic across support
+FPGAs (Figure 3).
+• We conduct RTL ablation studies on SingleBOOM, Quad-
+BOOM, and XeonBOOM and show that only 68–71 high-
+SVF signals, out of 43,866–174,499 signals, dominate key
+recovery. These signals recover the key within 50 traces
+in all three configurations; removing them increases Sin-
+gleBOOM’s MtD by 3.3× and prevents recovery for Quad-
+BOOM and XeonBOOM within the trace budget (Figure 5
+and Table 4).
+• We evaluate Scissors on SingleBOOM and QuadBOOM
+using a two-U200 testbed and use measurements from a Hi-
+Five P550 as a physical silicon reference. For SingleBOOM,
+Scissors requires 12,000 traces, compared with 49,000 for
+the unpartitioned design and 43,000 for TritonPart, reduc-
+ing MtD by up to 4.08× and improving correct-key corre-
+lation by up to 2.83×. For QuadBOOM, Scissors reduces
+MtD from 111,000 to 66,000 traces (1.68×) and improves
+correlation by 1.48× (Figures 8 and 9).
+• We automate the end-to-end SCA workflow and apply
+it across diverse OoO and in-order CPU configurations
+(Figure 10). Compared with TritonPart, Scissors reduces
+QuadBOOM RTL-to-bitstream time from 61 h 39 min to
+6 h 40 min (9.25×) and XeonBOOM preprocessing time from
+16 h 48 min to 2 h 59 min (5.61×), while reducing the Xeon-
+BOOM partition interface from 18,946 to 4,000 bits (Table 8
+and Section 7).
+Scissors also applies to cryptographic accelerators: for an AES
+hardware implementation, it requires 4× fewer traces to recover
+the secret key than the unpartitioned baseline. The unpartitioned
+experiments use one U200 FPGA, whereas Scissors uses the two-
+U200 FPGA testbed. Overall, this work establishes partitioning
+as a key lever in scalable pre-silicon side-channel evaluation and
+provides a practical path for analyzing complex processor designs
+before silicon is available.
+Outline. Section 2 presents the background, and Section 3 mo-
+tivates multi-FPGA evaluation. Section 4 presents the Scissors
+methodology. Sections 5 and 6 report the simulation and physical-
+measurement results, respectively, while Section 7 evaluates im-
+plementation cost and scalability. Sections 8 and 9 discuss related
+work and limitations, and Section 10 concludes.
+
+
+Power Side-Channel Evaluation using Multi-FPGA Systems
+2
+Background
+Threat model. We consider a physical side-channel adversary who
+chooses inputs, triggers repeated cryptographic executions, and
+collects power-related traces. We evaluate all attacks in a known-
+key setting, a standard practice that allows us to measure leakage
+strength, correct-key rank, and key-recovery effort. We focus on
+software implementation of unprotected AES-128 running on out-
+of-order processors and use correlation power analysis (CPA) to
+recover the secret key in a byte-wise manner.
+Measurements use external voltage probes, electromagnetic probes,
+or on-chip sensors [3, 20, 44, 46, 54, 62] that capture voltage fluctu-
+ations as a proxy for power activity. Our FPGA setup uses a routing
+delay sensor (RDS) [48], while measurements on the HiFive P550
+reference platform use a Keysight oscilloscope [28] and CT4204 Cal
+Test spring-loaded probe [13] on the CPU supply rail.
+Leakage Exploitation through CPA. CPA [11] correlates traces
+with a hypothetical power model. Let T𝑗= (𝑇𝑑(𝑗))𝐷
+𝑑=1 be the sample
+𝑗across all traces, and let H𝑖= (𝐻𝑃𝑖(𝑑))𝐷
+𝑑=1 be the hypothetical
+leakage for key hypothesis 𝐾𝑖. We write the CPA correlation as
+𝑅(𝑖, 𝑗) = corr(T𝑗, H𝑖), where corr(·, ·) denotes Pearson correlation.
+The correct hypothesis should produce the largest absolute corre-
+lation over 𝑗. Time-domain CPA considers each sample position
+across traces, but misalignment among traces can reduce correlation
+strength.
+Adaptation to Frequency Domain [38, 40]. We transform the
+traces with an FFT to reduce sensitivity to trace misalignment. Let
+F𝑗′ = (𝐹𝑑(𝑗′))𝐷
+𝑑=1 denote the FFT magnitude at frequency index 𝑗′
+across all traces. We reuse the same correlation operator and com-
+pute 𝑅(𝑖, 𝑗′) = corr(F𝑗′, H𝑖) across 𝑁FFT/2 frequency components.
+We use frequency domain CPA in this work.
+Security Metrics. We evaluate CPA with score vector p, where
+𝑝𝑖is the maximum absolute correlation for key hypothesis 𝐾𝑖over
+the relevant time or frequency components. We use key rank and
+measurements to disclosure (MtD).
+Key Rank. Let 𝑖★denote the hypothesis index of the correct
+key 𝐾𝑖★. The key rank is:
+Rank(𝐾𝑖★) = 1 + |{𝑖| 𝑝𝑖> 𝑝𝑖★}| .
+(2)
+Measurements to Disclosure (MtD). MtD is the minimum
+trace count to achieve Rank(𝐾𝑖★) = 1.
+Side-channel Vulnerability Factor (SVF) [18]. SVF measures
+the correlation between internal signal activity and an attack hy-
+pothesis. For signal value 𝑥𝑑[𝑡] and hypothesis value ℎ𝑑in execu-
+tion 𝑑, we define
+𝑎𝑑[𝑡] = HD(𝑥𝑑[𝑡],𝑥𝑑+1[𝑡]),
+𝑜𝑑= HD(ℎ𝑑,ℎ𝑑+1),
+SVF(𝑥) =
+max
+𝑡∈{1,...,𝑁𝑡}
+corr (𝑜𝑑)𝑑, (𝑎𝑑[𝑡])𝑑
+ .
+(3)
+Here, HD denotes Hamming distance, and the SVF score reuses the
+Pearson correlation operator defined above. Thus, a high SVF score
+indicates that a signal’s switching activity closely follows the attack
+hypothesis and is therefore more likely to contribute to successful
+key recovery.
+Toggle-count Based Simulation [56]. PrimePower and SPICE-
+based simulators provide high-fidelity power waveforms, but they
+are difficult to scale due to long runtime and cost licensing. We there-
+fore use bit-normalized Hamming-weight activity traces directly
+from the VCD signal states, as a proxy for power consumption. Let
+S denote the selected design signals and 𝑤𝑠the bit-width of signal
+𝑠. The normalized activity at time sample 𝑡is
+𝐴norm
+HW [𝑡] =
+Í
+𝑠∈S HW 𝑠[𝑡]
+Í
+𝑠∈S 𝑤𝑠
+.
+(4)
+The resulting traces are correlated against the AES S-box Hamming-
+weight hypothesis for each key guess. We list the notations in
+Table 1. For more elaborate discussion on each metric refer to [42].
+Table 1: Terminology and Notation.
+Term or notation
+Meaning
+Power and CPA notation
+𝑃(𝑡)
+Power-related trace observed by the sensor at time 𝑡.
+𝑃𝑘(𝑡), 𝑃𝑜(𝑡), 𝜂(𝑡)
+Key-correlated activity, other microarchitectural activity, and measurement
+noise, respectively.
+𝐷
+Number of traces in the CPA equations; in Algorithm 1, the input RTL design.
+𝑑
+Trace or execution index in CPA and SVF; request or response phase index
+in the communication model, where 𝑑∈{req, resp}.
+𝑖, 𝑖★
+Key-hypothesis index and the correct-key hypothesis index, respectively.
+𝑗, 𝑗′
+Time-domain sample index and frequency-domain index, respectively.
+𝑡
+Time/sample index in the power model and RTL simulation.
+𝑇𝑑(𝑗), T𝑗
+Sample 𝑗of measured trace 𝑑and the vector of sample 𝑗across all 𝐷traces,
+respectively.
+𝐾𝑖, 𝐾𝑖★
+Candidate key represented by hypothesis index 𝑖and the correct key, respec-
+tively.
+𝐻𝑃𝑖(𝑑), H𝑖
+Hypothetical leakage for key hypothesis 𝐾𝑖in trace𝑑and the corresponding
+vector across all 𝐷traces, respectively.
+corr(·, ·)
+Pearson correlation operator used by CPA and SVF.
+𝑅(𝑖, 𝑗), 𝑅(𝑖, 𝑗′)
+Pearson correlation for hypothesis 𝑖at time-domain sample 𝑗or frequency-
+domain index 𝑗′, respectively.
+𝐹𝑑(𝑗′), F𝑗′
+FFT magnitude of trace𝑑at frequency index 𝑗′ and the corresponding vector
+across all 𝐷traces, respectively.
+𝑁FFT
+FFT length; a real-valued trace provides 𝑁FFT/2 analyzed frequency com-
+ponents.
+p, 𝑝𝑖
+CPA score vector and the maximum absolute correlation for hypothesis 𝑖
+over the relevant time or frequency components.
+Rank(𝐾𝑖★)
+One-based rank of the correct key according to the CPA scores; rank 1
+denotes the top candidate.
+𝜌
+Correlation coefficient; |𝜌| denotes its absolute value.
+SVF and RTL-simulation notation
+𝑥𝑑[𝑡], ℎ𝑑
+Value of an RTL signal at sample 𝑡and the corresponding hypothesis value
+in execution 𝑑.
+𝑎𝑑[𝑡], 𝑜𝑑
+Hamming-distance activity of the RTL signal and the leakage oracle, respec-
+tively.
+HD(·, ·), HW(·)
+Hamming-distance and Hamming-weight operators, respectively.
+SVF(𝑥), |𝜌SVF|
+Maximum absolute correlation assigned to signal 𝑥and the equivalent SVF-
+correlation magnitude used for signal selection.
+𝑁𝑡
+Number of time samples considered in the SVF maximization.
+S, 𝑠, 𝑤𝑠
+Selected signal set, a signal in that set, and its bit width.
+𝐴norm
+HW [𝑡]
+Bit-normalized aggregate Hamming-weight activity at sample 𝑡.
+𝑁
+Number of aligned workload windows extracted from the VCD.
+𝜏, S𝜏
+SVF threshold and the set of signals that satisfy it.
+Partitioning and communication notation
+B, X
+Sets of black-box descendants and excluded instances, respectively.
+I𝜏, 𝐼
+Deduplicated set of selected RTL instances and one instance in that set.
+𝑃0, 𝑃1
+Support and measured RTL partitions, respectively. 𝑃0 contains the remain-
+ing support logic and is implemented on the support FPGA, while𝑃1 contains
+the selected instances and is implemented on the sensor-equipped measured
+FPGA.
+𝐾
+Number of FPGAs in the multi-FPGA system.
+Γ
+Partition-boundary map containing crossing-signal directions and widths.
+𝐵𝑢𝑣, 𝐵01, 𝐵10
+Functional boundary width from partition𝑢to 𝑣, including the two directions
+of a two-FPGA partition.
+𝑝, 𝑞𝑢𝑣, 𝐹
+Functional bits per packet, number of packets from 𝑢to 𝑣, and physical
+packet width.
+𝑒, 𝑏
+Physical-link index and the number of physical bits transferred on that link.
+𝐿𝑒(𝑏), 𝐿0,𝑒, 𝑅eff,𝑒
+Link-𝑒latency for 𝑏bits, its fixed latency, and its effective data rate. The
+multi-FPGA model uses the equivalent forms 𝐿0,ℓand 𝑅eff,ℓwhen indexing
+links by ℓ.
+𝑇upd
+Two-FPGA request–response update time.
+𝑈max
+Maximum number of cross-partition settling updates within one logical
+cycle.
+𝑇emu, 𝑓emu
+Emulation-clock period and its maximum safe frequency.
+E𝐿, ℓ
+Set of physical links and a link in that set, respectively.
+𝑟, 𝑛(𝑟)
+ℓ,𝑑, 𝑏(𝑟)
+ℓ,𝑑
+Request–response round index, number of messages, and physical-bit count
+on link ℓduring the request or response phase 𝑑∈{req, resp} of round 𝑟.
+𝑇(𝑟)
+Duration of request–response round 𝑟.
+
+
+Tavva et al.
+3
+Limitations of Existing Pre-Silicon
+Approaches
+Existing pre-silicon SCA methods do not simultaneously provide
+sufficient simulation speed, realistic physical measurement condi-
+tions, and the capacity required for complex out-of-order (OoO)
+processors. Gate-level simulation provides detailed switching ac-
+tivity [29], but it is inherently noiseless. Moreover, simulations
+of BOOM-based OoO processors run at only a few processor cy-
+cles per second [30], making the collection of the large trace sets
+required for practical attacks prohibitively slow. SPICE-level noise-
+injection methods provide more detailed physical models for small
+designs [5], but their computational makes it difficult to use on
+large designs like an OoO processor due to long runtimes. Scissors
+uses RTL simulation only to rank signals, which needs far fewer
+runs than the tens of thousands of traces a CPA attack requires.
+FPGA emulation substantially increases execution throughput
+and enables power measurements under physical operating condi-
+tions. Although FPGA lookup tables, routing resources, and power-
+delivery networks differ from ASIC standard cells and interconnects,
+both implement the same RTL-level computations. FPGA measure-
+ments can therefore reveal whether these computations produce
+statistically exploitable leakage, even when the precise leakage
+magnitude, timing, and spatial distribution may differ from those of
+an ASIC [50]. Platforms such as ChipWhisperer [41], SAKURA [22],
+FOBOS [21], and the OpenTitan CW310 [51] and CW340 boards [52]
+provide established measurement infrastructures for FPGA-based
+SCA. Each of them hosts the target design on a single FPGA.
+The capacity of a single FPGA, however, limits this approach for
+complex OoO designs. As Figure 2 shows, OoO configurations (Ta-
+ble 3) can exceed the capacity of the largest available side-channel
+analysis board, the CW340 (Table 2). In particular, configuration D9
+(Table 3), the closest match to the quad-core HiFive P550 we use as
+reference, requires about 934k LUTs, 73% more resources than the
+CW340 can support. Increasing the issue width, reorder-buffer size,
+cache capacity, or core count can produce designs that exceed even
+an Alveo U200 [1]. The XeonBOOM configuration we evaluate, is
+one such design. Multi-FPGA emulation addresses this capacity
+limitation by distributing the complete design across multiple de-
+vices while retaining FPGA execution speed and physical power
+measurement.
+Table 2: Resource availability of platforms.
+FPGA
+Platform
+FPGA
+Device
+Look-Up Tables
+(LUTs) (k)
+Registers
+(k)
+Block RAMs
+(Mb)
+DSP
+Slices
+Measurement
+Type
+CW340 [2, 52]
+XCKU095
+537
+1075
+59
+768
+Probe
+Alveo U200 [1]
+XCU200
+1182
+1956
+67
+5880
+on-chip sensor
+4
+Scissors: SVF-Guided Security-Aware
+Partitioning
+Scissors uses an RTL design, a representative workload, a leak-
+age model, an attack hypothesis, and a target FPGA platform. It
+simulates the workload at RTL level and ranks signals by their Side-
+channel Vulnerability Factor (SVF) (Section 2). These scores guide
+the partitioning process shown in Figure 3. Scissors first identifies
+the RTL instances that contain strongly key-correlated signals and
+0
+200,000
+400,000
+600,000
+800,000
+1,000,000
+Used CLB LUTs
+D1
+D2
+D3
+D4
+D5
+D6
+D7
+D8
+D9
+Design
+CW340
+Figure 2: LUT usage across BOOM variants D1–D9. Dotted
+blue line marks the capacity of the CW340/KU095 board.
+Table 3: Microarchitectural configurations for the design
+points shown in Figure 2. D10 [59], D11 [33], D12 [24] are
+literature-derived survey points and are not the FPGA imple-
+mentations.
+D1:
+Rocket64w1;
+D2:
+Rocket64x1;
+D3:
+SingleBOOM; D4:
+Rocket64z1;
+D5:
+Rocket64c9101; D6: Rocket64g1; D7: Rocket64gc401; D8: Rocket64x4; D9: QuadBOOM;
+D10: XeonBOOM; D11: Lion Cove-like; and D12: Apple Firestorm-like.
+Parameter
+D1
+D2
+D3
+D4
+D5
+D6
+D7
+D8
+D9
+D10
+D11
+D12
+Cores
+1
+1
+1
+1
+1
+1
+1
+4
+4
+1
+1
+1
+Decode width
+1
+2
+3
+4
+4
+5
+6
+2
+3
+6
+8
+8
+ROB entries
+32
+64
+96
+128
+192
+130
+216
+64
+96
+510
+576
+∼623
+I-Phys Regs
+52
+80
+100
+128
+160
+128
+115
+80
+100
+280
+∼290
+∼380–394
+F-Phys Regs
+48
+64
+96
+128
+160
+128
+132
+64
+96
+332
+∼406
+∼432
+Ld queue entries
+8
+16
+24
+32
+40
+32
+76
+16
+24
+192
+∼189
+∼130
+St queue entries
+8
+16
+24
+32
+40
+32
+45
+16
+24
+114
+120
+∼60
+Fetch buffer entries
+8
+16
+24
+32
+48
+35
+54
+16
+24
+144
+192†
+–
+L1-I
+16 kB
+16 kB
+32 kB
+32 kB
+64 kB
+32 kB
+32 kB
+16 kB
+32 kB
+32 kB
+64 kB
+192 kB
+L1-D
+16 kB
+16 kB
+32 kB
+32 kB
+64 kB
+32 kB
+32 kB
+16 kB
+32 kB
+32 kB
+48 kB
+128 kB
+anchors them to the measured FPGA. It then assigns the remain-
+ing hierarchy to the support FPGAs. In this way, the logic most
+likely to expose the secret remains concentrated on the measured
+FPGA, while the remaining logic is moved to the support FPGAs,
+thereby increasing the relative contribution of key-related leak-
+age, i.e., 𝑃𝑘(𝑡). Equation (1) captures this effect. Section 5 explains
+why the Scissors approach works, and Section 6 demonstrates it
+through FPGA measurements. We detail each phase of our flow in
+the following subsections.
+4.1
+Scoring Signals and Selecting RTL Instances
+The testbench records RTL activity and workload-iteration markers
+in a value-change dump (VCD). Scissors divides the trace into
+𝑁workload-aligned windows, computes the SVF metric in Sec-
+tion 2, and collects the signals whose scores meet the threshold
+𝜏in S𝜏. Each run records the simulated hierarchy, leakage oracle,
+SVF scores, SVF threshold, and the signal set associated with that
+threshold.
+The VCD captures the signal activity used to estimate leakage
+during simulation. Simulation allows us to selectively include sig-
+nals in the analysis, i.e., focus on a specific signal set, and exclude
+the remaining signals. In practice, this can only be achieved by
+moving the signals physically across FPGAs and placing them on
+the FPGA of our choice. Scissors therefore maps every signal in
+S𝜏to the exact enclosing RTL instance that implements it. In other
+words, selection is based on an instance’s hierarchical occurrence;
+
+
+Power Side-Channel Evaluation using Multi-FPGA Systems
+1 Synthesis
+2 SVF analysis
+3 Extraction & partition
+4 Multi-FPGA integration
+5 Measurement & CPA
+security-aware partitioning
+.fir
+FIRRTL
+.v
+Verilog
+Y
+Yosys
+RTL simulation
+VCD trace
+|𝜌|
+𝜏
+dcache
+iregfile
+ROB
+ALU
+0
+1
+|𝜌| ≥𝜏
+dcache
+ROB
+ALU
+iregfile
+measured
+support
+dcache
+ROB
+iregfile
+ALU
+Vivado, Aurora / QSFP
+FPGA-2 - measured
+RDS sensor
+dcache
+iregfile
+Aurora link, binder
+FPGA-1 - support
+ROB
+ALU
+CPA
+frequency domain FFT
+score per hypothesis
+correct key
+key hypotheses
+key rank, MtD
+</>
+RTL
+selected signals
+and their drivers
+partitioned
+RTL
+fits?
+yes
+power traces
+no
+tighter 𝜏,or one more FPGA
+Figure 3: Overview of Scissors.
+thus, selecting one instance does not select other instances of the
+same module in another core. Scissors discards candidates inside
+memory macros, existing black boxes, or their descendants because
+their synthesizable RTL is unavailable. The visible logic around
+those macros remains eligible, and the macro declarations are re-
+tained for synthesis. We next detail the process for moving the
+selected RTL instances.
+4.2
+Moving Selected Instances and Validating
+Each Boundary
+Using the resulting instance set, Scissors moves each selected
+hierarchical occurrence exactly once. The complete RTL hierarchy
+rooted at that occurrence becomes part of the measured partition. If
+the selected module type is reused elsewhere, Scissors specializes
+only the modules along the selected occurrence’s path to the design
+top, leaving all other occurrences unchanged.
+Detaching an instance exposes its existing interface as the par-
+tition boundary. A child input becomes an output of the support
+partition and an input of the measured partition, while a child
+output crosses in the opposite direction. Scissors lifts these con-
+nections through the specialized ancestors and records every signal,
+direction, and width in the boundary map Γ. The selected instances
+from Step 4.1 are moved instances to form the measured partition
+𝑃1, and the unchanged remainder forms the support partition 𝑃0.
+Local clocks are used. Figure 4 illustrates this process. Finally, a tem-
+porary top directly reconnects 𝑃0 and 𝑃1; If more than one instance
+to be moved, Scissors accepts each incremental boundary only
+when the original application-level test still completes. Algorithm 1
+summarizes this construction. 𝑃0 and 𝑃1 are partitions of the same
+design and are implemented on two separate FPGAs. This can be
+generalized across any number of support partitions, as described
+in Section 4.4. Our next section describes the binder that enables
+seamless communication between the FPGAs.
+4.3
+Binder, Resource Closure, and Frequency
+The accepted partitions and boundary map Γ determine what the
+two FPGAs must exchange to emulate one synchronous design. For
+each direction, an adapter packs the crossing signals into a 𝐵01- or
+𝐵10-bit vector. A binder packetizes these vectors for the finite-width
+physical links [7], transmits them, and reassembles the original
+vectors at the receiver. Packet tags identify the partition, logical
+cycle, exchange number, vector position, and completion status.
+Algorithm 1 SVF-Guided Per-Instance Partition Construction
+Input: RTL 𝐷, selected signals S𝜏, black boxes and descendants
+B, excluded instances X
+Output: Support RTL 𝑃0, measurement RTL 𝑃1, boundary map Γ
+1: Discard signals within B or X
+2: I𝜏←unique hierarchical RTL instances containing the remain-
+ing selected signals
+3: for each selected instance 𝐼∈I𝜏do
+4:
+Clone modules along the hierarchical path from 𝐼to the
+design top
+5:
+Detach the complete instance 𝐼while preserving its RTL
+hierarchy
+6:
+Lift the input and output connections of 𝐼to top-level ports
+7:
+Update Γ with the direction and width of each crossing
+signal
+8:
+Reconnect the partitions in a temporary top; reject the
+boundary if validation fails
+9: end for
+10: Aggregate I𝜏into 𝑃1; set 𝑃0 to the remaining hierarchy; emit Γ
+11: Keep clocks local; return 𝑃0, 𝑃1, Γ
+u_compute
+A
+B
+submod
+(a) submod inside 
+its parent
+u_compute
+A
+B
+out
+in
+(b) submod removed, 
+ports added to parent
+FPGA-1
+u_compute
+A
+B
+out
+in
+FPGA-2
+submod
+(c) ports promoted to the 
+design top
+Figure 4: Extracting source logic. (a) The driver cells of the se-
+lected signals, grouped into a submodule inside their source
+instance. (b) Removing the submodule reverses each con-
+nection at the parent: a submodule input becomes a parent
+output. (c) Ports are added up to the design top, which links
+to the submodule on the measured FPGA.
+A cut can create a cross-partition dependency chain within one
+logical cycle. 𝑃0 sends inputs to 𝑃1, and the outputs produced by
+𝑃1 return to 𝑃0. Re-evaluating 𝑃0 may then produce another in-
+put for 𝑃1. Because each exchange depends on the result of the
+previous one, the binder performs these exchanges sequentially.
+This behavior is common to multi-FPGA partitioning and applies to
+both Scissors and TritonPart. In the best case, no combinational
+
+
+Tavva et al.
+dependency crosses the partition boundary. Both directions then
+transfer concurrently, so the slower one-way transfer determines
+the latency. However, a combinational path that crosses the bound-
+ary multiple times may require up to 𝑈max1 updates. We therefore
+select 𝑇emu to provide enough time for all exchanges to complete
+and all crossing values to settle before the next logical clock edge.
+Consequently, the boundary width and communication latency
+determine the highest safe emulation frequency.
+Scissors does not use communication cost to select the measured
+partition. SVF makes this selection first. The communication model
+then determines a safe clock period for its dependent exchanges
+to complete within one logical cycle. If each packet carries 𝑝func-
+tional bits, transferring the boundary in direction (𝑢, 𝑣) requires
+𝑞𝑢𝑣= ⌈𝐵𝑢𝑣/𝑝⌉packets. Scissors characterizes physical link 𝑒with
+𝐿𝑒(𝑏) = 𝐿0,𝑒+ 𝑏/𝑅eff,𝑒,
+(5)
+where 𝑏includes packet headers and padding, 𝐿0,𝑒is the fixed link
+latency, and 𝑅eff,𝑒is the effective data rate.
+Consider the 40-Gb/s QSFP FPGA to FPGA link [4]. Each 256-
+bit physical packet carries 𝑝= 208 functional bits and 48 meta-
+data bits. The QuadBOOM Scissors boundary contains 4,013 bits
+from 𝑃0 to 𝑃1 and 2,397 bits in the reverse direction (Table 8).
+The binder therefore sends 𝑞01 = ⌈4,013/208⌉= 20 packets and
+𝑞10 = ⌈2,397/208⌉= 12 packets. Including headers and padding,
+these transfers contain 20 × 256 = 5,120 and 12 × 256 = 3,072
+physical bits.
+Using physical packet width 𝐹, one two-FPGA update takes
+𝑇upd = 𝐿01(𝑞01𝐹) + 𝐿10(𝑞10𝐹).
+(6)
+Because the returned vector depends on the request, a full-duplex
+link cannot eliminate this ordered sequence. The logical emulation
+clock must satisfy
+𝑇emu ≥𝑈max𝑇upd,
+𝑓emu ≤1/𝑇emu.
+(7)
+As an example, let’s look at the requirements for a QuadBOOM
+implementation. Substituting the packet counts above into Equa-
+tion (6) gives
+𝑇upd = 𝐿01(5,120) + 𝐿10(3,072).
+With the measured 𝐿0,𝑒= 380 ns and 𝑅eff,𝑒= 39.94 Gb/s, the two
+directional transfers take 508.19 and 456.92 ns, respectively, giving
+𝑇upd = 965.11 ns. Our binder permits at most 𝑈max = 5 dependent
+updates per logical cycle, so 𝑇emu ≥4.83 𝜇s and 𝑓emu ≤207.23 kHz.
+Our implementation conservatively uses a 100-kHz processor clock,
+corresponding to 𝑇emu = 10 𝜇s. A mapping that exceeds this period
+must run at a lower frequency.
+Meeting the communication bound is necessary but not sufficient
+because each partition must also fit within its device. Section 4.4
+next describes scaling beyond two FPGAs and applies to both Scis-
+sors and TritonPart.
+4.4
+Scaling Beyond Two FPGAs
+Even beyond two FPGAs, Scissors’s security decision remains the
+same: all selected instances stay together on one measured device.
+Scissors places only the support logic across the remaining 𝐾−1
+1We determine𝑈max immediately after partitioning by statically tracing combinational
+dependency chains across partition boundaries
+devices, subject to resource constraints, i.e., Step 4.2 is recursively
+applied to create new partitions. Also, adding support FPGAs cannot
+make an oversized measured partition fit. That requires changing
+the security cut, for example, by raising 𝜏and omitting lower-SVF
+instances. Likewise, if an 𝑘-way TritonPart partition does not fit
+on 𝐾FPGAs, we incrementally increase the number of partitions
+and FPGAs.
+Fitting the support logic by capacity is straightforward; the main
+challenge is determining how much time all cross-partition combi-
+national paths require to settle before the next logical clock edge.
+We use the 𝑇emu model to select a sufficiently long logical-clock
+period. During this period, all FPGAs repeatedly exchange their
+current boundary values and evaluate their local combinational
+logic.
+We trace each combinational path across partition boundaries
+while treating registers and memories as endpoints. The maximum
+number of FPGA boundaries crossed by any such path determines
+the number of settling rounds required within one logical-clock
+period. In each round, the FPGAs exchange their current boundary
+values, after which their local combinational logic responds to the
+newly received values. The logical clock period must accommodate
+enough rounds for every path to settle at a register or memory
+input before the next clock edge.
+If link ℓcarries 𝑛(𝑟)
+ℓ,𝑑messages totaling 𝑏(𝑟)
+ℓ,𝑑bits during phase
+𝑑∈{req, resp} of request–response round 𝑟, the duration of that
+round is bounded by
+𝑇(𝑟) =
+∑︁
+𝑑∈{req,resp}
+max
+ℓ∈E𝐿
+©­
+«
+𝑛(𝑟)
+ℓ,𝑑𝐿0,ℓ+
+𝑏(𝑟)
+ℓ,𝑑
+𝑅eff,ℓ
+ª®
+¬
+.
+(8)
+We sum 𝑇(𝑟) over at most 𝑈max settling rounds to determine a
+safe logical-clock period, just as in the two-FPGA case. Application-
+level simulation and physical timing closure provide the final ac-
+ceptance tests.
+4.5
+Timing-Aware Baseline
+To isolate the benefit of the security-aware cut, we compare against
+TritonPart, OpenROAD’s timing-aware hypergraph partitioner. Tri-
+tonPart partitions synthesized cells and shared-net hyperedges
+to satisfy timing and balance constraints; it does not model SVF
+scores or RTL instance paths. Both methods start from the same
+RTL and use the same black-box policy, FPGA count, and platform
+constraints. The distinction is the movable unit and the objective:
+TritonPart cuts cells to optimize a physical cost, whereas Scissors
+moves exact RTL instances selected for their key-correlated activity,
+as described in Sections 4.1 and 4.2.
+The binder, communication model, resource checks, and func-
+tional validation in Section 4.3, along with the scaling method in
+Section 4.4, form a common realization layer for both TritonPart
+and Scissors. We apply this layer identically to both methods so
+that the comparison isolates the boundary-selection policy.
+4.6
+Execution Flow
+After both partitions pass functional and feasibility checks, we
+use Vivado to generate their bitstreams. Then, we program the
+FPGAs, initialize the links, and calibrate the on-chip sensor on the
+
+
+Power Side-Channel Evaluation using Multi-FPGA Systems
+measured FPGA. The acquisition controller relates the sensor’s 100-
+MHz sampling clock to the emulated design clock, sizes the BRAM
+recording window, and uses software markers to delimit AES-128
+S-box execution. During an encryption, the binder performs the
+boundary updates required for each logical cycle while the sensor
+records fine-grained propagation-delay variations as a proxy for
+power consumption. At the end of the marked region, the measured
+FPGA streams the buffered trace to the host and reports completion;
+software can then begin the next encryption. These traces are later
+used to launch the CPA attack.
+5
+Simulation Evaluation
+This section uses RTL simulation to determine how strongly high-
+SVF signals influence CPA-based key recovery. RTL simulation pro-
+vides visibility into individual signal values, allowing us to choose
+selected signal groups and measure their effect on key rank and
+measurements to disclosure (MtD). We first evaluate the high-SVF
+signals alone, then combine them with all selected signals, and
+finally remove them to quantify their contribution across Xeon-
+BOOM, QuadBOOM, and SingleBOOM.
+For this experiment, each processor configuration executes an
+unprotected software implementation of AES. We perform CPA us-
+ing a Hamming-weight leakage model and rank the key candidates
+according to their correlation with the simulated RTL activity.
+To perform the ablation study, we divide the signals into the
+SVF-correlation ranges listed in Table 4. Although each configura-
+tion contains tens of thousands of selected signals, fewer than 100
+have |𝜌SVF| ≥0.9. Figure 5 shows that this small high-SVF subset
+dominates key recovery.
+We first perform CPA using only signals with |𝜌SVF| ≥0.9. CPA
+recovers the correct key within 50 traces for all three configurations,
+demonstrating that these signals contain highly concentrated key-
+dependent leakage. We next include all selected signals to examine
+how weaker signals affect the attack. CPA still recovers the key for
+SingleBOOM and QuadBOOM, but requires approximately 6× and
+16× more traces, respectively, than the high-SVF-only experiment.
+For XeonBOOM, the correct key was not extracted, although it
+remains among the top three candidates. Thus, combining the high-
+SVF signals with a much larger set of weaker signals preserves
+useful leakage but reduces attack performance.
+To isolate the importance of the high-SVF subset, we then exclude
+all signals with |𝜌SVF| ≥0.9. This removal has a substantial effect
+despite eliminating only 68–71 signals from each configuration.
+SingleBOOM requires nearly 700 additional traces to recover the
+key, corresponding to a 3.3× increase. More importantly, CPA no
+longer recovers the key for QuadBOOM or XeonBOOM within the
+trace budget.
+Further restricting the signal set strengthens this trend. When we
+retain only signals with |𝜌SVF| < 0.5, the correct-key rank degrades
+substantially for SingleBOOM, while QuadBOOM and XeonBOOM
+continue to resist key recovery. The results therefore show that
+lower-SVF signals cannot compensate for the removal of the small
+high-SVF subset.
+Overall, high-SVF signals provide most of the leakage that en-
+ables CPA-based key recovery. These signals reveal the key effi-
+ciently when analyzed alone and continue to support recovery
+0
+50
+100
+150
+200
+250
+(a) |ρSVF| ≥0.9
+(b) All selected signals
+0
+500
+1000
+0
+50
+100
+150
+200
+250
+(c) 0.0 ≤|ρSVF| < 0.9
+0
+500
+1000
+(d) 0.0 ≤|ρSVF| < 0.5
+Traces
+Key rank
+XeonBOOM
+QuadBOOM
+SingleBOOM
+Figure 5: CPA attacks on SVF-based signal groups for Xeon-
+BOOM, QuadBOOM, and SingleBOOM CPU configurations.
+Lower rank top is better. Using only high-SVF signals (Subfig-
+ure (a)) recovers the correct key for all three designs within
+50 traces, establishing a lower bound in simulation. Remov-
+ing these signals (Subfigures (c) and (d)) prevents recovery
+for QuadBOOM and XeonBOOM and degrades SingleBOOM,
+highlighting their importance. Subfigure (b) includes both
+secret-key-related and background signal activity and there-
+fore requires more traces, showing that unrelated activity
+increases the attack effort.
+Table 4: Number of signals selected for each SVF-correlation
+range in Figure 5.
+SVF selection
+XeonBOOM
+QuadBOOM
+SingleBOOM
+|𝜌SVF| ≥0.9
+71
+68
+68
+All selected signals
+174,499
+66,180
+43,866
+0.0 ≤|𝜌SVF| < 0.9
+174,428
+66,112
+43,798
+0.0 ≤|𝜌SVF| < 0.5
+174,374
+66,097
+43,776
+0.0 ≤|𝜌SVF| < 0.1
+173,978
+65,509
+43,452
+when combined with weaker signals, although the weaker signals
+increase MtD. In contrast, removing the high-SVF signals prevents
+key recovery in two configurations and degrades it in the third.
+This RTL study covers the TileGroup, which includes the pro-
+cessor core and L1 cache. The FPGA implementations evaluated in
+the next section cover the complete SoC, including the L2 cache,
+DDR controller, and peripheral subsystems. These findings guide
+our security-aware partitioning strategy, which confines the place-
+ment of high-SVF signals to one particular FPGA, while lower-SVF
+activity is moved away to the support FPGAs.
+6
+Measurement Evaluation
+This section evaluates whether the secret-dependent activity iden-
+tified in RTL simulation remains observable after FPGA implemen-
+tation. We first establish a ASIC reference using the HiFive P550
+platform, then evaluate Scissors on SingleBOOM and QuadBOOM
+using a two-U200 FPGA testbed, and finally extend the study to
+2The AES-128 reference design is from the Cryptographic Hardware IP repository:
+https://github.com/ECSIS-lab/Cryptographic-Hardware-IPs.
+
+
+Tavva et al.
+0
+25
+50
+75
+100
+125
+150
+175
+200
+Traces (×103)
+0
+2
+4
+6
+8
+10
+12
+14
+16
+Bytes revealed
+Full-AES128 (Scissors)
+Full-AES128 (Unpartitioned)
+Figure 6: Byte-reveal progress for Full-AES128. We compare
+the same Full-AES128 design2 in partitioned (Scissors) and
+unpartitioned forms under CPA. We consider a byte revealed
+at its first rank-1 trace, or at its first rank-2 trace if rank 1
+never appears. Scissors reveals all 16 bytes by about 47,000
+traces, while the unpartitioned form does not reveal all bytes
+within 200,000 traces.
+0
+20
+40
+60
+80
+100
+Traces (k)
+0
+50
+100
+150
+200
+250
+Key rank
+20
+40
+60
+80
+100
+Traces (k)
+(a) Single attack
+(b) 50 random orders
+Mean over key bytes
+Each key byte
+Figure 7: CPA on the HiFive P550. (a) Single attack on each of
+the 16 key bytes. (b) Mean of 50 attacks on each of key bytes 8
+to 15, each using a random permutation of the 100,000 traces.
+Grey lines show individual key bytes and the red line their
+mean.
+Table 5: Comparisons of CPA results for the SingleBOOM
+configuration for same attack hypothesis.
+Attack results
+Design
+U200s
+Traces
+|𝜌|
+Unpartitioned
+1
+49k
+0.01240
+TritonPart
+2
+43k
+0.01144
+Scissors
+2
+12k
+0.03236
+Scissors improvement
+Baseline
+Trace reduction
+|𝜌| gain
+Unpartitioned
+4.08×
+2.61×
+TritonPart
+3.58×
+2.83×
+hardware AES and PRESENT accelerators. As Table 3 shows, Quad-
+BOOM closely resembles the P550 configuration [34, 35]. Moreover,
+QuadBOOM exceeds the capacity of the CW340, the largest single-
+FPGA side-channel platform available, making it a representative
+candidate for multi-FPGA evaluation. Across these platforms, we
+compare measurements to disclosure (MtD) and secret-key correla-
+tion under the same Hamming-weight leakage model.
+HiFive P550 Golden Reference. We collect 100,000 power
+traces from unprotected AES-128 running on a HiFive P550 under
+Ubuntu 24.04. GPIO triggers identify the S-box window, and a
+0
+40
+80
+120
+Traces (×103)
+0
+50
+100
+150
+200
+250
+Key rank
+(a) Scissors
+0
+40
+80
+120
+Traces (×103)
+(b) TritonPart
+0
+40
+80
+120
+Traces (×103)
+0.00
+0.02
+0.04
+0.06
+|Correlation|
+(c) Correlation
+Scissors
+TritonPart
+Figure 8: CPA attack comparison between Scissors and
+TritonPart for QuadBOOM. Subfigures (a) and (b) show
+frequency-domain CPA key-rank progression for Scissors
+and TritonPart, respectively, while Subfigure (c) compares
+their absolute true-key correlations. Lower rank top is bet-
+ter; higher correlations are better. QuadBOOM’s four-core
+logic raises Scissors’s disclosure cost from 12,000 traces for
+SingleBOOM to 66,000 traces. This result remains a lower-
+noise bound for an FPGA implementation because Scissors
+concentrates secret-dependent signals while excluding un-
+related logic. TritonPart not being secuirty-aware, inadver-
+tently adds unrelated switching noise, and requires 111,000
+traces. Scissors achieves 1.48× higher secret-key correlation.
+0
+20
+40
+60
+Traces (×103)
+0
+50
+100
+150
+200
+250
+Key rank
+(a) Scissors
+0
+20
+40
+60
+Traces (×103)
+(b) TritonPart
+0
+20
+40
+60
+Traces (×103)
+0.00
+0.02
+0.04
+0.06
+|Correlation|
+(c) Correlation
+Unpartitioned
+Scissors
+TritonPart
+Figure 9: CPA attack comparison between Scissors and
+TritonPart for SingleBOOM. Subfigures (a) and (b) show
+frequency-domain CPA key rank progression for Scissors
+and TritonPart, respectively, while Subfigure (c) compares
+their absolute true-key correlations. Lower key rank top is
+better; higher correlations are better. The partitioned designs
+use two U200s. Scissors discloses the secret key with 12,000
+traces, versus 49,000 for the unpartitioned design and 43,000
+for TritonPart, and improves correlation by 2.61× and 2.83×,
+respectively. By concentrating secret-dependent logic in the
+measured partition, Scissors provides a lower-noise bound
+for an FPGA implementation.
+Table 6: Attack performance for QuadBOOM partitioned
+across two U200 FPGAs. Traces denotes the first trace count
+at which the correct key reaches rank 1, and |𝜌| is the corre-
+sponding absolute correlation value.
+Attack results
+Design
+U200s
+Traces
+|𝜌|
+TritonPart
+2
+111k
+0.00788
+Scissors
+2
+66k
+0.01167
+Scissors improvement
+Baseline
+Trace reduction
+|𝜌| gain
+TritonPart
+1.68×
+1.48×
+Keysight oscilloscope samples the 0.8-V CPU supply rail at 1 GS/s.
+Because the heatsink is removed for supply access, the processor
+operates at 500 MHz rather than its 1.4-GHz peak frequency.
+
+
+Power Side-Channel Evaluation using Multi-FPGA Systems
+0
+20
+40
+60
+80
+Traces (×103)
+0
+50
+100
+150
+200
+250
+Key rank
+(a) D1–D4
+D1
+D2
+D3
+D4
+0
+20
+40
+60
+80
+Traces (×103)
+(b) D5–D7
+D5
+D6
+D7
+0
+20
+40
+60
+80
+Traces (×103)
+(c) InO cores
+B1
+B4
+Figure 10: CPA attack performance across processor con-
+figurations. Table 3 defines D1–D7. Subfigure (a) considers
+D1–D4, which fit on the CW340, the largest available side-
+channel board. Subfigure (b) considers D5–D7, which exceed
+the CW340’s capacity, while Subfigure (c) compares the B1 in-
+order single-core and B4 quad-core designs. Our automation
+allows us to evaluate this broad set of designs. Lower rank
+top is better. The simpler B1 and B4 designs reach rank 1
+(recover the secret key) after approximately 40,000 traces.
+D1–D4 require around 60,000 traces, whereas D5–D7 require
+around 70,000 traces.
+Table 7: Comparison of partition-boundary sizes produced by
+Scissors and TritonPart for AES and PRESENT. TritonPart
+produces boundaries of 520 bits for AES and 307 bits for
+PRESENT.
+AES
+PRESENT
+SVF
+Threshold
+Boundary
+Bits
+Smaller than
+TritonPart
+Boundary
+Bits
+Smaller than
+TritonPart
+≥0.9
+256
+2.03×
+256
+1.20×
+Figure 7(a) shows that most key bytes reach rank 1 within ap-
+proximately 60,000 traces and all 16 bytes do so within 100,000
+traces. To remove any bias in the trace order, we also perform 50
+randomized CPA attacks for each byte 8–15. Across these attacks,
+the mean correct-key rank is 34, 13, and 5 at 40,000, 60,000, and
+80,000 traces, respectively (Figure 7(b)). Full-key recovery requires
+approximately 100,000 traces. Successful key recovery confirms
+that the AES S-box Hamming-weight hypothesis used throughout
+our evaluation exposes exploitable leakage on a commercial OoO
+processor under real supply-rail and board noise. The subsequent
+FPGA experiments evaluate the same leakage hypothesis before sil-
+icon, while comparisons among the unpartitioned, TritonPart, and
+Scissors implementations isolate the effect of partitioning using
+the same RTL and testbed. For all the subsequent CPU evaluations
+using FPGA measurements, we only show 1 byte attacks.
+SingleBOOM. Figure 9 and Table 5 compare the unpartitioned,
+TritonPart, and Scissors implementations of SingleBOOM. Scis-
+sors reaches rank 1 using 4.08× fewer traces than the unpartitioned
+design and 3.58× fewer traces than TritonPart. We also observe that
+Scissors achieves better secret-key correlation: 2.61× and 2.83×
+higher than the unpartitioned design and TritonPart, respectively.
+In noiseless simulation, the correct key reaches rank 1 with only
+300 traces. Physical measurements require more traces because of
+various physical noise sources and unrelated switching. The mea-
+sured results show that Scissors preserves the identified leakage
+better than unpartitioned, and TritonPart.
+QuadBOOM. QuadBOOM does not fit on the CW340, the largest
+single-FPGA side-channel platform available in our setup, making
+multi-FPGA partitioning unavoidable. In our evaluation, TritonPart
+produces a symmetric split: cores 0 and 3, together with their pri-
+vate L1 caches, are mapped to measured partition, while cores 1
+and 2 and their L1 caches are mapped to support partition. How-
+ever, TritonPart is not security-aware and does not optimize which
+leakage-relevant logic is placed in the measured FPGA. In contrast,
+Scissors explicitly maps such logic to the measured partition.
+As shown in Table 6, Scissors requires 66,000 traces to reach
+rank 1, compared with 111,000 traces for TritonPart, reducing MtD
+by 1.68×. We also observe that Scissors achieves 1.48× higher
+correct-key correlation. For context, noiseless QuadBOOM RTL
+simulation reaches rank 1 with 800 traces, whereas full-key recovery
+on the physical HiFive P550 requires approximately 100,000 traces.
+Scissors’s lower trace requirement represents an empirical lower
+bound because it preserves the same RTL while excluding much
+of the unrelated switching from the measured partition. Overall,
+these results illustrate the gap between idealized simulation and
+physical measurement, while the QuadBOOM comparison shows
+that security-aware partitioning requires fewer traces than the
+baseline partitioning method.
+Beyond CPUs. We also apply Scissors to dedicated AES-128
+and PRESENT accelerators. For AES, Scissors reduces the required
+traces by more than 4× and recovers all 16 key bytes, whereas
+the unpartitioned design recovers 13. Our flow does not constrain
+sensor proximity to high-SVF logic, so we sweep sensor placement
+to verify that recovery does not depend on a favorable location.
+Repeating the attack at four locations, including the default sensor
+location [48] and one location in each of the U200’s three Super
+Logic Regions (SLR0, SLR1, and SLR2), reveals the key at every
+location, showing that the result does not depend on one favorable
+placement. We use AES accelerator because each placement builds
+in about 5 min, making it more practical than QuadBOOM for a
+similar sweep (Table 8). Scissors also outperforms TritonPart for
+both AES and PRESENT (Table 7), demonstrating that the method
+generalizes beyond processor workloads.
+Across the P550, SingleBOOM, QuadBOOM, and hardware ac-
+celerators, the measured results confirm that RTL-visible leakage
+survives physical implementation. More importantly, Scissors con-
+sistently improves both rank convergence and correct-key correla-
+tion over baseline partitioning method.
+7
+Implementation Cost and Scalability
+This section evaluates the implementation cost of obtaining the pre-
+ceding measurement improvements. We consider RTL-to-bitstream
+time, SVF-analysis and partitioning time, partition-interface width,
+FPGA utilization, and scalability to larger out-of-order cores.
+Partition-Generation Cost. TritonPart requires a synthesized
+netlist for graph partitioning. In our flow, Yosys first maps the
+design to an ASIC standard-cell library, after which TritonPart par-
+titions the resulting gate-level netlist. Although these partitions
+preserve the required functionality, they are optimized for an ASIC
+technology rather than an FPGA. Vivado must therefore resynthe-
+size and remap each partition to U200 resources. This additional
+mapping step is unavoidable when using the TritonPart output
+
+
+Tavva et al.
+Table 8: Implementation cost for QuadBOOM.
+Partitioning
+Interface bits
+F1→F2 / F2→F1 (total)
+FPGA 1
+CLB LUTs
+FPGA 2
+CLB LUTs
+Build time
+(h:mm)
+TritonPart
+273 / 487 (760)
+694,707 (58.76%)
+620,610 (52.49%)
+61:39
+Scissors
+4,013 / 2,397 (6,410)
+919,795 (77.80%)
+75,593 (6.39%)
+6:40
+in the FPGA evaluation. In contrast, Scissors performs workload-
+guided SVF analysis and moves high-SVF RTL instances between
+partitions. The resulting partitions retain their RTL representation
+and can enter the FPGA synthesis flow directly. SVF analysis takes
+318.89 s for QuadBOOM and 1,506.39 s for XeonBOOM. For Xeon-
+BOOM, the complete Scissors preprocessing flow takes 2 h 59 min,
+compared with 16 h 48 min for the Yosys–TritonPart flow, a 5.61×
+speedup.
+FPGA Implementation Cost. Table 8 reports the logical par-
+tition interface, final placed CLB LUT utilization, and complete
+RTL-to-bitstream time for the QuadBOOM implementation.
+The cost of preserving leakage-relevant RTL is a wider logical
+interface: Scissors uses 6,410 interface bits, compared with 760
+for TritonPart. TritonPart places two cores and their L1 caches on
+FPGA 2, resulting in 620,610 CLB LUTs on FPGA 2 and 694,707 on
+FPGA 1. Scissors instead keeps most of the processor on FPGA 1
+and moves only the five selected high-SVF instances to FPGA 2.
+Consequently, FPGA 2 uses only 75,593 CLB LUTs, while FPGA 1
+uses 919,795.
+The ASIC-netlist remapping required by TritonPart also increases
+Vivado build time. By preserving RTL throughout the FPGA flow,
+Scissors reduces complete RTL-to-bitstream generation from 61 h 39 min
+to 6 h 40 min, a 9.25× speedup. Scissors also places only leakage-
+relevant instances on the measured FPGA, substantially reducing
+FPGA 2 utilization, although the resulting partition interface is
+wider. In our implementation, this wider interface makes Scissors’s
+overall emulation slower. However, Scissors dramatically reduces
+the number of traces3 required, making the overall attack faster. For
+a single-byte attack on QuadBOOM, Scissors takes 2.35 h, whereas
+TritonPart takes 3.95 h, making Scissors 1.68× faster. We expect
+the attack time to scale proportionally with the number of key bytes.
+Thus, a 16-byte attack takes approximately 37.56 h with Scissors
+and 63.16 h with TritonPart, reducing the wall-clock attack time by
+approximately 25.60 h.
+8
+Related Work
+Side-channel attacks on complex processors. Prior work has
+shown that modern processors leak through both telemetry-based
+and probe-based measurements. Hertzbleed [58] exploits frequency-
+scaling effects to convert power leakage into timing leakage. PLATY-
+PUS [36] and Collide+Power [31] use software-accessible power
+telemetry to observe processor-level leakage. Other work uses
+physical power or EM measurements on real processors, including
+Apple vs. EMA [23], SpectrEM [17], and Reality Check on Side-
+Channels [10]. These studies establish that complex processors can
+leak secrets during real execution, motivating pre-silicon frame-
+works that can evaluate such leakage before fabrication and at
+scales beyond single-FPGA emulation.
+3Each trace contains 60 samples of 128 bits each, totaling 960 bytes. At the measured
+UART throughput of 7.5 kB/s, transferring one trace takes 0.128 s.
+FPGA-based processor studies provide a pre-silicon alternative.
+Desmet et al. [19] demonstrate that OoO execution can break as-
+sumptions behind software masking, but their study uses a simpli-
+fied OoO RISC-V processor. CryptRISC [49] studies an in-order
+RISC-V processor with hardware support for protected crypto-
+graphic execution. Modern OoO designs have larger ROBs, physical
+register files, issue queues, and caches, which increase both leak-
+age complexity and FPGA resource demand [14]. Scissors targets
+this underexplored setting by supporting larger OoO designs with
+multi-FPGA emulation and treating partitioning as a factor that
+can improve leakage observability.
+Multi-FPGA emulation and partitioning techniques. Prior
+multi-FPGA partitioning work primarily optimizes capacity, timing,
+and communication. TritonPart performs constraint-driven graph
+partitioning for physical design [12]. FireAxe uses user-guided mod-
+ule extraction to partition large BOOM designs across FPGAs [59].
+Earlier processor prototypes, such as Intel Nehalem FPGA emula-
+tion, use microarchitectural clustering to manage inter-FPGA com-
+munication [45]. These approaches improve emulation scalability,
+but they do not consider side-channel leakage during partitioning.
+Scissors adds leakage guidance to multi-FPGA partitioning. It
+uses SVF scores to place key-correlated signals in the measured
+FPGA partition and evaluates both the side-channel benefit and the
+implementation cost.
+9
+Discussion
+Generality and Applicability. Scissors preserves the original
+RTL behavior because it only redistributes logic across FPGA parti-
+tions, while taking into account leakage of security data. Given a
+workload, a leakage hypothesis, and simulated activity, the same
+approach can apply beyond AES and OoO cores to other hardware.
+Further, by leveraging an on-chip sensor [48], the framework elimi-
+nates the need for an external oscilloscope. Automation allowed us
+to evaluate a wide range of CPU configurations (see Figure 10) using
+physically measured traces. We plan to open-source the framework
+to support further evaluation of other workloads, leakage hypothe-
+ses.
+Limitations. The approach supports pre-silicon evaluation but
+does not replace final silicon measurement. FPGA LUTs, routing,
+and power delivery differ from ASIC implementations, so absolute
+trace counts do not transfer directly. Fast ASIC simulation that
+captures realistic measurement noise remains an open problem.
+10
+Conclusion
+This paper presents Scissors, an SVF-guided multi-FPGA partition-
+ing flow for pre-silicon power side-channel evaluation of complex
+OoO processors. Scissors identifies key-correlated signals, extracts
+the corresponding logic, and maps it to the measured FPGA to
+improve leakage observability during CPA. Our results show that
+partitioning is not only an implementation mechanism for fitting
+large designs across FPGAs, but also a security-relevant design
+choice that affects trace quality and attack performance. Across the
+physical FPGA evaluations, Scissors reduces MtD by up to 4.08×,
+improves correct-key correlation by up to 2.83×, and reduces Quad-
+BOOM RTL-to-bitstream generation time by 9.25× relative to the
+corresponding baselines.
+
+
+Power Side-Channel Evaluation using Multi-FPGA Systems
+References
+[1] Advanced Micro Devices, Inc. [n. d.]. AMD Alveo U200 Data Center Accelerator
+Card. https://www.amd.com/en/products/accelerators/alveo/u200/a-u200-a64g-
+pq-g.html. Accessed: 2026-09-16.
+[2] Advanced Micro Devices, Inc. 2016. UltraScale FPGA Product Tables and Product
+Selection Guide (XMP102). https://docs.amd.com/v/u/en-US/ultrascale-fpga-
+product-selection-guide. Document ID: XMP102; Revision: 1.7. Accessed: 2026-
+09-13.
+[3] Sohrab Aftabjahani, Ryan Kastner, Mark Tehranipoor, Farimah Farahmandi,
+Jason Oberg, Anders Nordstrom, Nicole Fern, and Alric Althoff. 2021. Special
+session: Cad for hardware security-automation is key to adoption of solutions.
+In 2021 IEEE 39th VLSI Test Symposium (VTS). IEEE, 1–10.
+[4] AMD Xilinx. 2022.
+Using Aurora IP in Alveo with Vitis Flow.
+https://xilinx.github.io/Vitis-Tutorials/2022-1/build/html/docs/Hardware_
+Acceleration/Design_Tutorials/08-alveo_aurora_kernel/README.html. Vitis
+Tutorials 2022.1, accessed October 4, 2026.
+[5] Md Toufiq Hasan Anik, Jean-Luc Danger, Sylvain Guilley, and Naghmeh Karimi.
+2024. On the resiliency of protected masked s-boxes against template attack in
+the presence of temperature and aging misalignments. IEEE Transactions on Very
+Large Scale Integration (VLSI) Systems 32, 5 (2024), 911–924.
+[6] Melissa Azouaoui, Davide Bellizia, Ileana Buhan, Nicolas Debande, Sébastien
+Duval, Christophe Giraud, Éliane Jaulmes, François Koeune, Elisabeth Oswald,
+François-Xavier Standaert, et al. 2020. A systematic appraisal of side channel
+evaluation strategies. In International Conference on Research in Security Stan-
+dardisation. Springer, 46–66.
+[7] Jonathan Babb, Russell Tessier, and Anant Agarwal. 1993. Virtual wires: Over-
+coming pin limitations in FPGA-based logic emulators. In [1993] Proceedings IEEE
+Workshop on FPGAs for Custom Computing Machines. IEEE, 142–151.
+[8] Josep Balasch, Benedikt Gierlichs, Oscar Reparaz, and Ingrid Verbauwhede. 2015.
+DPA, bitslicing and masking at 1 GHz. In International Workshop on Cryptographic
+Hardware and Embedded Systems. Springer, 599–619.
+[9] Christophe Bobda, Joel Mandebi Mbongue, Paul Chow, Mohammad Ewais, Naif
+Tarafdar, Juan Camilo Vega, Ken Eguro, Dirk Koch, Suranga Handagala, Miriam
+Leeser, et al. 2022. The future of FPGA acceleration in datacenters and the cloud.
+ACM Transactions on Reconfigurable Technology and Systems (TRETS) 15, 3 (2022),
+1–42.
+[10] Harishma Boyapally, Dirmanto Jap, Qianmei Wu, Fan Zhang, and Shivam Bhasin.
+2025. Reality Check on Side-Channels: Lessons Learnt from Breaking AES on
+ARM Cortex-A72 Processor with Out-of-Order Execution. In 19th USENIX WOOT
+Conference on Offensive Technologies (WOOT 25). 179–189.
+[11] Eric Brier, Christophe Clavier, and Francis Olivier. 2004. Correlation power anal-
+ysis with a leakage model. In International workshop on cryptographic hardware
+and embedded systems. Springer, 16–29.
+[12] Ismail Bustany, Grigor Gasparyan, Andrew B Kahng, Ioannis Koutis, Bodhisatta
+Pramanik, and Zhiang Wang. 2023. An open-source constraints-driven general
+partitioning multi-tool for VLSI physical design. In 2023 IEEE/ACM International
+Conference on Computer Aided Design (ICCAD). IEEE, 1–9.
+[13] Cal Test Electronics. 2018. CT4200 Series Datasheet: Passive Voltage Oscilloscope
+Probes. https://as.caltestelectronics.com/public/attachments/CT4200_Series_
+datasheet.pdf. Accessed: 2026-10-02.
+[14] Yun Chen, Ali Hajiabadi, Romain Poussier, Yaswanth Tavva, Andreas Diavastos,
+Shivam Bhasin, and Trevor E Carlson. 2025. PARADISE: Criticality-aware instruc-
+tion reordering for power attack resistance. ACM Transactions on Architecture
+and Code Optimization 22, 1 (2025), 1–25.
+[15] Grigory Chirkov and David Wentzlaff. 2023. Smappic: Scalable multi-fpga ar-
+chitecture prototype platform in the cloud. In Proceedings of the 28th ACM In-
+ternational Conference on Architectural Support for Programming Languages and
+Operating Systems, Volume 2. 733–746.
+[16] Guohao Dai, Tianhao Huang, Yuze Chi, Ningyi Xu, Yu Wang, and Huazhong
+Yang. 2017. ForeGraph: Exploring large-scale graph processing on multi-FPGA
+architecture. In Proceedings of the 2017 ACM/SIGDA International Symposium on
+Field-Programmable Gate Arrays. 217–226.
+[17] Jesse De Meulemeester, Antoon Purnal, Lennert Wouters, Arthur Beckers, and
+Ingrid Verbauwhede. 2023. {SpectrEM}: Exploiting Electromagnetic Emana-
+tions During Transient Execution. In 32nd USENIX Security Symposium (USENIX
+Security 23). 6293–6310.
+[18] John Demme, Robert Martin, Adam Waksman, and Simha Sethumadhavan. 2012.
+Side-channel vulnerability factor: A metric for measuring information leakage.
+In 2012 39th Annual International Symposium on Computer Architecture (ISCA).
+106–117. doi:10.1109/ISCA.2012.6237010
+[19] Eden Desmet, Suparna Kundu, and Ingrid Verbauwhede. 2026. Masking Out
+of Order: Side-Channel Leaks from Software-Masked Cryptography on Out-of-
+Order Processors. Cryptology ePrint Archive (2026).
+[20] Colin Drewes, Tyler Sheaves, Olivia Weng, Keegan Ryan, Bill Hunter, Christopher
+McCarty, Ryan Kastner, and Dustin Richmond. 2024. Turn on, tune in, and
+listen up: Maximizing side-channel recovery in cross-platform time-to-digital
+converters. ACM Transactions on Reconfigurable Technology and Systems 17, 3
+(2024), 1–30.
+[21] Eduardo Ferrufino, Luke Beckwith, Abubakr Abdulgadir, and Jens-Peter Kaps.
+2023. FOBOS 3: An open-source platform for side-channel analysis and bench-
+marking. In Proceedings of the 2023 Workshop on Attacks and Solutions in Hardware
+Security. 5–14.
+[22] Hendra Guntur, Jun Ishii, and Akashi Satoh. 2014. Side-channel attack user
+reference architecture board SAKURA-G. In 2014 IEEE 3rd global conference on
+consumer electronics (GCCE). IEEE, 271–274.
+[23] Gregor Haas and Aydin Aysu. 2022. Apple vs. EMA: electromagnetic side chan-
+nel attacks on apple CoreCrypto. In Proceedings of the 59th ACM/IEEE Design
+Automation Conference. 247–252.
+[24] Dougall Johnson. [n. d.].
+Firestorm Overview.
+https://dougallj.github.io/
+applecpu/firestorm.html. Apple Microarchitecture Research; accessed October 4,
+2026.
+[25] Nachiket Kapre and André DeHon. 2009. Accelerating SPICE model-evaluation
+using FPGAs. In 2009 17th IEEE Symposium on Field Programmable Custom Com-
+puting Machines. IEEE, 37–44.
+[26] Sagar Karandikar, Howard Mao, Donggyu Kim, David Biancolin, Alon Amid,
+Dayeol Lee, Nathan Pemberton, Emmanuel Amaro, Colin Schmidt, Aditya
+Chopra, et al. 2018. FireSim: FPGA-accelerated cycle-exact scale-out system
+simulation in the public cloud. In 2018 ACM/IEEE 45th Annual International
+Symposium on Computer Architecture (ISCA). IEEE, 29–42.
+[27] George Karypis, Rajat Aggarwal, Vipin Kumar, and Shashi Shekhar. 1997. Multi-
+level hypergraph partitioning: Application in VLSI domain. In Proceedings of the
+34th annual Design Automation Conference. 526–529.
+[28] Keysight Technologies. [n. d.].
+MSOX3104T Mixed Signal Oscilloscope: 1
+GHz, 4 Analog Plus 16 Digital Channels. https://www.keysight.com/sg/en/
+product/MSOX3104T/mixed-signal-oscilloscope-1-ghz-4-analog-16-digital-
+channels.html. Accessed: 2026-10-02.
+[29] Pantea Kiaei, Zhenyuan Liu, Ramazan Kaan Eren, Yuan Yao, and Patrick Schau-
+mont. 2021. Saidoyoki: Evaluating side-channel leakage in pre-and post-silicon
+setting. IACR Cryptol. ePrint Arch. 2021 (2021), 1235.
+[30] Donggyu Kim, Adam Izraelevitz, Christopher Celio, Hokeun Kim, Brian Zimmer,
+Yunsup Lee, Jonathan Bachrach, and Krste Asanović. 2016. Strober: Fast and
+accurate sample-based energy simulation for arbitrary RTL. ACM SIGARCH
+Computer Architecture News 44, 3 (2016), 128–139.
+[31] Andreas Kogler, Jonas Juffinger, Lukas Giner, Lukas Gerlach, Martin Schwarzl,
+Michael Schwarz, Daniel Gruss, and Stefan Mangard. 2023. {Collide+ Power}:
+Leaking inaccessible data with software-based power side channels. In 32nd
+USENIX security symposium (USENIX Security 23). 7285–7302.
+[32] Alexander Kropotov, Miquel Moreto, and Behzad Salami. 2026. EMiX: Emulating
+Beyond Single-FPGA Limits. arXiv:2604.27012 [cs.AR] https://arxiv.org/abs/
+2604.27012
+[33] Chester Lam. 2024. Lion Cove: Intel’s P-Core Roars. https://chipsandcheese.com/
+p/lion-cove-intels-p-core-roars. Accessed October 4, 2026.
+[34] Chester Lam. 2025.
+Inside SiFive’s P550 Microarchitecture.
+https://
+chipsandcheese.com/p/inside-sifives-p550-microarchitecture. Accessed: 2026-
+09-30.
+[35] Chester Lam. 2025.
+A RISC-V Progress Check: Benchmarking P550 and
+C910. https://chipsandcheese.com/p/a-risc-v-progress-check-benchmarking.
+Accessed: 2026-09-30.
+[36] Moritz Lipp, Andreas Kogler, David Oswald, Michael Schwarz, Catherine Easdon,
+Claudio Canella, and Daniel Gruss. 2021. PLATYPUS: Software-based power
+side-channel attacks on x86. In 2021 IEEE Symposium on Security and Privacy
+(SP). IEEE, 355–371.
+[37] Jake Longo, Elke De Mulder, Dan Page, and Michael Tunstall. 2015. SoC it to EM:
+electromagnetic side-channel attacks on a complex system-on-chip. In Interna-
+tional Workshop on Cryptographic Hardware and Embedded Systems. Springer,
+620–640.
+[38] Edgar Mateos and Catherine H Gebotys. 2010. A new correlation frequency
+analysis of the side channel. In Proceedings of the 5th Workshop on Embedded
+Systems Security. 1–8.
+[39] Mohammadmahdi Mazraeli, Yu Gao, and Paul Chow. 2023. Partitioning large-
+scale, multi-FPGA applications for the data center. In 2023 33rd International
+Conference on Field-Programmable Logic and Applications (FPL). IEEE, 253–258.
+[40] Olivier Meynard, Denis Réal, Sylvain Guilley, Florent Flament, Jean-Luc Danger,
+and Frédéric Valette. 2010. Characterization of the electromagnetic side channel
+in frequency domain. In International Conference on Information Security and
+Cryptology. Springer, 471–486.
+[41] Colin O’flynn and Zhizhang Chen. 2014. Chipwhisperer: An open-source plat-
+form for hardware embedded security research. In International Workshop on
+Constructive Side-Channel Analysis and Secure Design. Springer, 243–260.
+[42] Kostas Papagiannopoulos, Ognjen Glamočanin, Melissa Azouaoui, Dorian Ros,
+Francesco Regazzoni, and Mirjana Stojilović. 2023. The side-channel metrics
+cheat sheet. Comput. Surveys 55, 10 (2023), 1–38.
+[43] Neha Prakriya, Yuze Chi, Suhail Basalama, Linghao Song, and Jason Cong. 2024.
+TAPA-CS: Enabling Scalable Accelerator Design on Distributed HBM-FPGAs. In
+Proceedings of the 29th ACM International Conference on Architectural Support for
+
+
+Tavva et al.
+Programming Languages and Operating Systems, Volume 3. 966–980.
+[44] Eliott Quéré, Maria Méndez Real, Alessandro Palumbo, Thomas Rokicki, Lilian
+Bossuet, and Rubén Salvador. 2026. SnoopyPower! Remote Power Attacks on
+Cache and Coherence Paths. In 2026 IEEE International Symposium on Hardware
+Oriented Security and Trust (HOST). IEEE, 1–13.
+[45] Graham Schelle, Jamison Collins, Ethan Schuchman, Perrry Wang, Xiang Zou,
+Gautham Chinya, Ralf Plate, Thorsten Mattner, Franz Olbrich, Per Hammarlund,
+et al. 2010. Intel Nehalem processor core made FPGA synthesizable. In Proceedings
+of the 18th annual ACM/SIGDA international symposium on Field programmable
+gate arrays. 3–12.
+[46] Falk Schellenberg, Dennis RE Gnad, Amir Moradi, and Mehdi B Tahoori. 2021.
+An inside job: Remote power analysis attacks on FPGAs. IEEE Design & Test 38,
+3 (2021), 58–66.
+[47] Sebastian Schlag, Tobias Heuer, Lars Gottesbüren, Yaroslav Akhremtsev, Chris-
+tian Schulz, and Peter Sanders. 2023. High-quality hypergraph partitioning. ACM
+Journal of Experimental Algorithmics 27 (2023), 1–39.
+[48] David Spielmann, Ognjen Glamočanin, and Mirjana Stojilović. 2023. RDS: FPGA
+Routing Delay Sensors for Effective Remote Power Analysis Attacks. IACR
+Transactions on Cryptographic Hardware and Embedded Systems 2023, 2 (Mar.
+2023), 543–567. doi:10.46586/tches.v2023.i2.543-567
+[49] Amisha Srivastava, Muskan Porwal, and Kanad Basu. 2026. CryptRISC: A Secure
+RISC-V Processor for High-Performance Cryptography with Power Side-Channel
+Protection. arXiv preprint arXiv:2602.20285 (2026).
+[50] Yaswanth Tavva, Rohan Juneja, Trevor E Carlson, and Li-Shiuan Peh. 2025.
+Ctscan: A cgra-based platform for the emulation of power side-channel attacks
+on edge cpus. ACM Transactions on Reconfigurable Technology and Systems 18, 2
+(2025), 1–36.
+[51] NewAE Technology. 2025. CW310 Bergen Board (Kintex FPGA Target). Accessed:
+2025-02-09. https://rtfm.newae.com/Targets/CW310%20Bergen%20Board/
+[52] NewAE Technology. 2025. CW340 Luna Board (OpenTitan Baseboard). Accessed:
+2025-02-09. https://rtfm.newae.com/Targets/CW340%20Luna%20Board/
+[53] Russell Tessier, Kenneth Pocek, and Andre DeHon. 2015. Reconfigurable com-
+puting architectures. Proc. IEEE 103, 3 (2015), 332–354.
+[54] Shanquan Tian, Shayan Moini, Adam Wolnikowski, Daniel Holcomb, Russell
+Tessier, and Jakub Szefer. 2021. Remote power attacks on the versatile ten-
+sor accelerator in multi-tenant FPGAs. In 2021 IEEE 29th Annual International
+Symposium on Field-Programmable Custom Computing Machines (FCCM). IEEE,
+242–246.
+[55] Shengbo Tong, Haoyuan Li, Jiahao Xu, Chunyan Pei, Wenjian Yu, Shengjun
+Liu, and Jian Shen. 2024. Easypart: An effective and comprehensive hyper-
+graph partitioner for fpga-based emulation. In Proceedings of the 43rd IEEE/ACM
+International Conference on Computer-Aided Design. 1–9.
+[56] Nikita Veshchikov and Sylvain Guilley. 2017. Use of simulators for side-channel
+analysis. In 2017 IEEE European Symposium on Security and Privacy Workshops
+(EuroS&PW). IEEE, 104–112.
+[57] Debao Wang, Yiwen Gao, Yongbin Zhou, and Xian Huang. 2024. Revisiting a
+Realistic EM Side-Channel Attack on a Complex Modern SoC. Cryptology ePrint
+Archive, Paper 2024/1322. https://eprint.iacr.org/2024/1322
+[58] Yingchen Wang, Riccardo Paccagnella, Elizabeth Tang He, Hovav Shacham,
+Christopher W Fletcher, and David Kohlbrenner. 2022. Hertzbleed: Turning
+power {Side-Channel} attacks into remote timing attacks on x86. In 31st USENIX
+Security Symposium (USENIX Security 22). 679–697.
+[59] Joonho Whangbo, Edwin Lim, Chengyi Lux Zhang, Kevin Anderson, Abraham
+Gonzalez, Raghav Gupta, Nivedha Krishnakumar, Sagar Karandikar, Borivoje
+Nikolić, Yakun Sophia Shao, et al. 2024. FireAxe: partitioned FPGA-accelerated
+simulation of large-scale RTL designs. In 2024 ACM/IEEE 51st Annual International
+Symposium on Computer Architecture (ISCA). IEEE, 501–515.
+[60] Yue Zha and Jing Li. 2020. Virtualizing FPGAs in the cloud. In Proceedings of the
+Twenty-Fifth International Conference on Architectural Support for Programming
+Languages and Operating Systems. 845–858.
+[61] Congwu Zhang, Panyu Wang, Yazhou Wang, Mingyu Chen, Yungang Bao, Yisong
+Chang, and Ke Zhang. 2025. HeteroProto: Automated RTL-to-Bitstream Frame-
+work for Heterogeneous Multi-FPGA SoC Prototyping. In 2025 International
+Conference on Field Programmable Technology (ICFPT). IEEE, 101–110.
+[62] Mark Zhao and G Edward Suh. 2018. FPGA-based remote power side-channel
+attacks. In 2018 IEEE symposium on security and privacy (SP). IEEE, 229–244.
+[63] Dan Zheng, Xinshi Zang, and Martin DF Wong. 2021.
+Topopart: a multi-
+level topology-driven partitioning framework for multi-fpga systems. In 2021
+IEEE/ACM International Conference On Computer Aided Design (ICCAD). IEEE,
+1–8.

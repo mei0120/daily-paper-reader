@@ -1,6 +1,9 @@
 * <a class="dpr-sidebar-root-link" href="#/">首页</a>
 * <a class="dpr-sidebar-root-link dpr-sidebar-noactive-link" href="javascript:void(0)" data-dpr-hash="#/tutorial/README">使用教程</a>
 * Daily Papers
+  * 2026-11-24 ~ 2026-12-03 <!--dpr-date:20261124-20261203-->
+    * 精读区
+      * <a class="dpr-sidebar-item-link dpr-sidebar-item-structured" href="#/20261124-20261203/2611.32652v1-power-side-channel-evaluation-using-multi-fpga-systems" data-sidebar-item="{&quot;title&quot;: &quot;Power Side-Channel Evaluation using Multi-FPGA Systems&quot;, &quot;link&quot;: &quot;https://arxiv.org/abs/2611.32652v1-power-side-channel-evaluation-using-multi-fpga-systems&quot;, &quot;score&quot;: &quot;8.0&quot;, &quot;tags&quot;: [{&quot;kind&quot;: &quot;query&quot;, &quot;label&quot;: &quot;em-sidechan&quot;}], &quot;evidence&quot;: &quot;安全感知的多FPGA功耗侧信道泄露评估&quot;}">Power Side-Channel Evaluation using Multi-FPGA Systems</a>
   * 2026-10-04 <!--dpr-date:20261004-->
     * 速读区
       * <a class="dpr-sidebar-item-link dpr-sidebar-item-structured" href="#/202610/04/2609.38177v1-imagine3d-llm-teaching-mllms-to-imagine-3d-scenes-before-answering" data-sidebar-item="{&quot;title&quot;: &quot;Imagine3D-LLM: Teaching MLLMs to Imagine 3D Scenes Before Answering&quot;, &quot;link&quot;: &quot;https://arxiv.org/abs/2609.38177v1-imagine3d-llm-teaching-mllms-to-imagine-3d-scenes-before-answering&quot;, &quot;score&quot;: &quot;6.0&quot;, &quot;tags&quot;: [{&quot;kind&quot;: &quot;query&quot;, &quot;label&quot;: &quot;ovd-fusion&quot;}], &quot;evidence&quot;: &quot;为MLLM融合多视角特征做三维场景理解&quot;}">Imagine3D-LLM: Teaching MLLMs to Imagine 3D Scenes Before Answering</a>

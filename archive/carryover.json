@@ -1,10 +1,15 @@
 {
-  "generated_at": "2026-10-14T22:40:11.017937+00:00",
-  "updated_date": "20261014",
+  "generated_at": "2026-12-03T15:12:46.069663+00:00",
+  "updated_date": "20261124-20261203",
   "carryover_days": 9,
   "tag_states": {
     "ovd-fusion": {
       "updated_date": "20261004",
+      "carryover_days": 9,
+      "items": []
+    },
+    "EM-sidechan": {
+      "updated_date": "20261124-20261203",
       "carryover_days": 9,
       "items": []
     }
