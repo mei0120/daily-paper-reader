@@ -1,0 +1,233 @@
+{
+  "date": "20261125-20261204",
+  "date_label": "2026-11-25 ~ 2026-12-04",
+  "generated_at": "2026-12-04 03:21:38 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2612.01170v1",
+      "route": "20261125-20261204/2612.01170v1-usgloc-uncertainty-aware-visual-localization-via-3d-evidential-semantic-gaussian-splatting",
+      "title": "USGLoc: Uncertainty-Aware Visual Localization via 3D Evidential Semantic Gaussian Splatting",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ovd-fusion"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "在辐射场高斯中存储开放词汇语义并与视觉语言嵌入对齐",
+      "first_seen_at": "2026-12-04 03:21:38 UTC",
+      "updated_at": "2026-12-04 03:21:38 UTC"
+    },
+    {
+      "paper_id": "2612.03828v1",
+      "route": "20261125-20261204/2612.03828v1-ecolgs-economical-language-gaussian-splatting-for-3d-semantic-understanding",
+      "title": "EcoLGS: Economical Language Gaussian Splatting for 3D Semantic Understanding",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ovd-fusion"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "面向开放词汇三维语义理解的语言高斯泼溅",
+      "first_seen_at": "2026-12-04 03:21:38 UTC",
+      "updated_at": "2026-12-04 03:21:38 UTC"
+    },
+    {
+      "paper_id": "2611.36276v1",
+      "route": "20261125-20261204/2611.36276v1-rehasp-relocating-and-harvesting-structural-priors-for-unsupervised-semantic-segmentation-of-3d-point-clouds",
+      "title": "ReHaSP: Relocating and harvesting structural priors for unsupervised semantic segmentation of 3D point clouds",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ovd-fusion"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "引入结构先验的三维点云无监督语义分割",
+      "first_seen_at": "2026-12-04 03:21:38 UTC",
+      "updated_at": "2026-12-04 03:21:38 UTC"
+    },
+    {
+      "paper_id": "2611.38897v1",
+      "route": "20261125-20261204/2611.38897v1-trilict-native-lidar-image-and-camera-fusion-for-robust-semantic-segmentation",
+      "title": "TriLICT: Native LiDAR Image and Camera Fusion for Robust Semantic Segmentation",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ovd-fusion"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "融合原生激光雷达图像与RGB相机特征进行语义分割",
+      "first_seen_at": "2026-12-04 03:21:38 UTC",
+      "updated_at": "2026-12-04 03:21:38 UTC"
+    },
+    {
+      "paper_id": "2612.01495v1",
+      "route": "20261125-20261204/2612.01495v1-physmap-online-gaussian-splatting-mapping-of-physical-parameters-for-interactive-scenes",
+      "title": "PhysMap: Online Gaussian Splatting Mapping of Physical Parameters for Interactive Scenes",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ovd-fusion"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "在线高斯泼溅SLAM支持开放词汇查询并在部分视角下融合估计",
+      "first_seen_at": "2026-12-04 03:21:38 UTC",
+      "updated_at": "2026-12-04 03:21:38 UTC"
+    },
+    {
+      "paper_id": "2612.03265v1",
+      "route": "20261125-20261204/2612.03265v1-human-in-the-loop-dual-branch-adaptation-for-point-cloud-semantic-segmentation-under-domain-shift-and-class-mismatch",
+      "title": "Human-in-the-Loop Dual-Branch Adaptation for Point Cloud Semantic Segmentation Under Domain Shift and Class Mismatch",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ovd-fusion"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "面向新类别的双分支点云语义分割自适应",
+      "first_seen_at": "2026-12-04 03:21:38 UTC",
+      "updated_at": "2026-12-04 03:21:38 UTC"
+    },
+    {
+      "paper_id": "2612.03913v1",
+      "route": "20261125-20261204/2612.03913v1-deal-dense-multi-modal-alignment-of-frozen-unimodal-encoders",
+      "title": "DEAL: Dense Multi-Modal Alignment of Frozen Unimodal Encoders",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ovd-fusion"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "图像与三维点云token特征的稠密跨模态对齐",
+      "first_seen_at": "2026-12-04 03:21:38 UTC",
+      "updated_at": "2026-12-04 03:21:38 UTC"
+    },
+    {
+      "paper_id": "2611.33835v1",
+      "route": "20261125-20261204/2611.33835v1-3d-coca-v3-contrastive-learners-with-scene-graphs-for-urban-scene-understanding",
+      "title": "3D CoCa v3: Contrastive Learners with Scene Graphs for Urban Scene Understanding",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ovd-fusion"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "面向城市三维场景理解的多尺度几何编码三维视觉语言对比框架",
+      "first_seen_at": "2026-12-04 03:21:38 UTC",
+      "updated_at": "2026-12-04 03:21:38 UTC"
+    },
+    {
+      "paper_id": "2611.35484v1",
+      "route": "20261125-20261204/2611.35484v1-gap2co-learning-residual-collaboration-demand-for-temporal-3d-semantic-occupancy-prediction",
+      "title": "Gap2Co: Learning Residual Collaboration Demand for Temporal 3D Semantic Occupancy Prediction",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ovd-fusion"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "面向三维语义占据预测的多视角协同融合与时序补全",
+      "first_seen_at": "2026-12-04 03:21:38 UTC",
+      "updated_at": "2026-12-04 03:21:38 UTC"
+    },
+    {
+      "paper_id": "2611.37348v1",
+      "route": "20261125-20261204/2611.37348v1-what-remains-and-what-is-missing-learning-point-cloud-semantic-representations-for-partial-observations",
+      "title": "What Remains and What Is Missing? Learning Point Cloud Semantic Representations for Partial Observations",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ovd-fusion"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "遮挡与部分观测下的点云语义表示学习",
+      "first_seen_at": "2026-12-04 03:21:38 UTC",
+      "updated_at": "2026-12-04 03:21:38 UTC"
+    },
+    {
+      "paper_id": "2611.37459v1",
+      "route": "20261125-20261204/2611.37459v1-pseudoworld-3d-pseudo-supervision-for-semantic-occupancy-world-models",
+      "title": "PseudoWorld: 3D Pseudo-Supervision for Semantic Occupancy World Models",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ovd-fusion"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "面向体素场景理解的三维语义占据伪监督",
+      "first_seen_at": "2026-12-04 03:21:38 UTC",
+      "updated_at": "2026-12-04 03:21:38 UTC"
+    },
+    {
+      "paper_id": "2611.38061v1",
+      "route": "20261125-20261204/2611.38061v1-cohid-confidence-aware-hyperbolic-image-to-lidar-distillation-for-lidar-representation-learning",
+      "title": "CoHiD: Confidence-Aware Hyperbolic Image-to-LiDAR Distillation for LiDAR Representation Learning",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ovd-fusion"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "跨模态图像到LiDAR特征对齐并蒸馏进点云表征",
+      "first_seen_at": "2026-12-04 03:21:38 UTC",
+      "updated_at": "2026-12-04 03:21:38 UTC"
+    },
+    {
+      "paper_id": "2611.38902v1",
+      "route": "20261125-20261204/2611.38902v1-vicam3d-geometry-supervised-virtual-cameras-for-text-3d-scene-retrieval",
+      "title": "ViCam3D: Geometry-Supervised Virtual Cameras for Text-3D Scene Retrieval",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ovd-fusion"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "通过渲染视图对齐语言与点云表示以进行文本-三维场景检索",
+      "first_seen_at": "2026-12-04 03:21:38 UTC",
+      "updated_at": "2026-12-04 03:21:38 UTC"
+    },
+    {
+      "paper_id": "2611.39378v1",
+      "route": "20261125-20261204/2611.39378v1-gen3dorient-generative-modeling-of-3d-structured-latents-for-object-orientation",
+      "title": "Gen3DOrient: Generative Modeling of 3D-Structured Latents for Object Orientation",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "ovd-fusion"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "多视图图像经可微渲染融合为规范三维特征体",
+      "first_seen_at": "2026-12-04 03:21:38 UTC",
+      "updated_at": "2026-12-04 03:21:38 UTC"
+    }
+  ]
+}

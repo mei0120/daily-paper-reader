@@ -1,0 +1,959 @@
+Title: ViCam3D: Geometry-Supervised Virtual Cameras for Text-3D Scene Retrieval
+
+URL Source: https://arxiv.org/pdf/2611.38902v1
+
+Published Time: Tue, 01 Dec 2026 02:27:17 GMT
+
+Number of Pages: 28
+
+Markdown Content:
+# VICAM 3D: G EOMETRY -S UPERVISED VIRTUAL CAMERAS FOR 
+
+# TEXT –3D S CENE RETRIEVAL 
+
+A P REPRINT 
+
+Tengjia Kang, Fanghui Sun, Jilong Zhang, He Hao, Xingchen Chen, Bairui Luan, Ying Ma *
+
+Harbin Institute of Technology 
+
+> *
+
+Correspondence to Ying Ma ( y.ma@hit.edu.cn )
+
+# ABSTRACT 
+
+Text–3D scene retrieval requires bridging the profound modality gap between natural language and unstructured point clouds. While rendering virtual views offers a promising bridge to leverage powerful pretrained image–text models, the retrieval value of these views strictly depends on which scene surfaces they expose. We present V ICAM 3D (Virtual Cameras for 3D), a geometry-supervised camera pipeline for bidirectional text–3D scene retrieval. To capture discriminative views without manual annotations, V ICAM 3D initializes a budgeted camera set via Greedy Surface Coverage and refines their poses using a lightweight network trained to maximize geometric coverage and observation entropy. By rendering these refined views and encoding them with frozen EVA-CLIP, we construct a reusable visual index that completely bypasses per-scene neural representation fitting. A direction-specific score normalization interface then enables seamless, training-free fusion with existing 3D retrievers. Evaluated on the CrossOver ScanNet and 3RScan validation galleries under a compact 12-view budget, our fused macro Rsum3 reaches 86.38 for text-to-scene and 77.53 for scene-to-text. Furthermore, comprehensive evaluations across seven retriever families reveal a key insight: while ensembling pure 2D models yields redundant visual features, fusing our geometry-aware index with 3D-native retrievers unlocks broad and significant complementary gains. 
+
+# 1 Introduction 
+
+Text–3D scene retrieval connects natural-language descriptions with reconstructed environments, extending language-based access from locating objects within a known scene [1, 3] to searching a complete gallery of 3D spaces. Point clouds are the standard and most direct output of 3D scene reconstruction, enabling accurate, language-driven retrieval over point cloud galleries is a critical task. However, bridging the modality gap between unstructured 3D points and natural language remains challenging. Leveraging powerful pretrained image–text models for point cloud retrieval requires constructing virtual 2D observations that comprehensively capture the 3D scene’s geometric and visual content. Existing retrieval methods connect language and 3D content through various representations. Native point-cloud– text matchers learn 3D scene-level correspondence directly [9, 10], while other approaches rely on original scene photographs [5], RGB–pointmaps [17], or rendered views from fitted neural graphics [11]. Rendered observations have proven particularly effective for 3D visual understanding [13], allowing models to bypass the sparsity and irregularity of point clouds. However, this raises a central question for point cloud retrieval: how can a finite set of virtual cameras automatically and optimally expose the most discriminative visual evidence from an unstructured 3D scene? For scene retrieval, camera placement dictates which 3D surfaces are encoded into the gallery index and made available to the image–text model. Indoor occlusion, incomplete geometry, and overlapping fields of view often yield empty or highly redundant images. Consequently, simply rendering a fixed number of heuristic views does not guarantee sufficient scene coverage for accurate retrieval. Effective virtual camera construction must identify valid viewpoints, distribute observations across visible surfaces, and refine their poses within a strict view budget. Because this process relies on geometric visibility, it provides query-independent supervision, allowing the full retrieval index to be prepared offline before queries arrive. arXiv:2611.38902v1 [cs.CV] 28 Nov 2026 ViCam3D A P REPRINT 
+
+We propose V ICAM 3D (Virtual Cameras for 3D), a geometry-supervised virtual camera pipeline designed for bidirec-tional text–point-cloud retrieval. From point coordinates, the pipeline estimates floor support, filters camera centers, and enumerates viewing directions. First-hit ray traversal identifies the surface cells visible from each candidate. Greedy Surface Coverage (GSC) applies the standard maximum-coverage principle [19] to initialize cameras that expose complementary surfaces. A lightweight network then predicts bounded XYZ, yaw, and pitch updates from geometry features and pooled scene context. Its supervision combines surface coverage with normalized observation entropy. Sequential acceptance retains valid proposals that improve the joint objective, and two refinement rounds update the camera set before rendering. Surfel rendering converts the accepted views into images, which frozen EVA-CLIP [24] directly encodes into a reusable scene index without requiring per-scene neural fitting. During retrieval, direction-specific score standardization [15, 18] allows the resulting image–text similarities to be seamlessly fused with any existing 3D retriever, preserving its original checkpoint and native representation. We evaluate V ICAM 3D on the CrossOver ScanNet and 3RScan validation galleries. Under a compact 12-view budget, the fused seven-family macro Rsum3 reaches an impressive 86.38 for text-to-scene and 77.53 for scene-to-text retrieval. Notably, all 48 paired configurations consistently improve over their base retrievers. Family-wise sweeps separate three regimes: visual-dominated gains for weak image–text architecture transfers, largely redundant ensembling of frozen CLIP2CLIP with EVA-CLIP, and broad complementary gains for RoMa, IDeal Source, and CrossOver. Matched-pool ablations isolate camera initialization, while supervision, pose, acceptance, and refinement-round studies examine the learned camera policy. Budget and timing analyses quantify the preparation, storage, and retrieval costs. Our contributions are: • A geometry-supervised virtual camera pipeline for text–point-cloud retrieval that combines visible-surface coverage initialization with learned position and orientation refinement, dynamically capturing discriminative views without manual camera annotations. • A reusable visual index built directly from raw colored point clouds and frozen image–text models. By completely bypassing per-scene neural representation fitting, it enables highly efficient offline indexing, and features a direction-specific score interface for seamless, training-free fusion with existing 3D retrievers. • A comprehensive empirical evaluation across seven retriever families. We systematically isolate the benefits of learned camera refinement and demonstrate that while ensembling pure 2D models (e.g., CLIP) yields redundant features, fusing our geometry-aware visual index with 3D-native retrievers unlocks broad and significant complementary gains. 
+
+# 2 Related Work 
+
+Text–3D scene retrieval. RoMa learns point-cloud–text matching with attention and robust negative contrastive learning [10], and IDeal refines retrieval through question–answer interaction [9]. CrossOver aligns multiple modal-ities at the instance and scene levels and supports point-cloud–text retrieval with modality-specific encoders [23]. Text2SceneGraphMatcher matches language-derived graphs to 3D scene graphs [5]. LangLoc combines graph matching with CLIP scores to retrieve a scene before estimating the observer’s position and heading [20]. 
+
+Visual indexing of scenes. CLIP2CLIP ranks scenes by the highest CLIP similarity between a query and a scene image [5, 22]. POMA-3D retrieves scenes from multi-view pointmaps [16], and UniScene3D jointly encodes RGB images and pixel-aligned world-coordinate pointmaps for zero-shot scene retrieval [17]. Retri3D indexes fitted neural graphics representations, including NeRFs and 3D Gaussian splats, with features from views selected to reduce rendering artifacts [11]. OpenIns3D uses point-cloud renderings to label 3D instances [13]. EVA-CLIP provides a pretrained image–text encoder for transferable visual representation [24]. The visual branch of V ICAM 3D uses the frozen encoder to build a reusable full-gallery index from surfel renderings of colored point clouds. 
+
+Camera selection and pose refinement. CrossOver samples recorded views by separation in camera position and orientation [23]. Video-3D LLM greedily selects RGB-D frames by voxel coverage [29]. Sun et al. optimize camera poses using a learned coverage score [25], and MVTN learns task-specific viewpoints for shape recognition [12]. CONVERGE prioritizes views of under-observed geometry for radiance-field reconstruction [6]. Greedy marginal-gain selection is the standard approximation for cardinality-constrained monotone submodular maximization [19]. VICAM 3D applies this principle to first-hit visible surface cells to initialize a fixed budget of virtual cameras. A geometry-only teacher based on surface coverage and observation entropy supervises refinement of camera position, yaw, and pitch. 2ViCam3D A P REPRINT 
+
+Score normalization and fusion. Z-score normalization is established for combining retrieval scores [15, 18]. Querybank Normalisation uses an auxiliary query bank to address hubness [2], and Dual Bank Normalization uses both query and gallery banks [28]. For each query in either retrieval direction, V ICAM 3D standardizes each branch’s scores across the current candidates and combines the standardized scores by weighted sum. 
+
+# 3 Method 
+
+3.1 Overview 
+
+Figure 1 divides V ICAM 3D into offline gallery construction and online retrieval. Offline, GSC initializes the camera poses, and a geometry-supervised MLP refines them through sequential updates. Surfel rendering and a frozen image encoder produce a reusable per-scene feature bank. Online, a frozen text encoder and normalized log-sum-exp pooling produce the visual score SV . Direction-specific normalization combines this score with an existing retriever’s score SG.We denote the standalone visual index by V ICAM -I NDEX , the existing retriever by B ASE , and their combination by the named retriever+V ICAM 3D. 
+
+Figure 1: Overview of VICAM 3D . The dashed lower block performs offline gallery precomputation. Greedy Surface Coverage (GSC) supplies the initial camera poses. Geometry Features (157-D), the trained Camera MLP, K Pose Proposals, and Adaptive Camera Update implement geometry-supervised camera refinement over R rounds. Surfel Rendering and the frozen EVA-CLIP Image Encoder form the Per-Scene View Feature Bank B(s). Online, the frozen EVA-CLIP Text Encoder, Text–View Similarity, and normalized LSE Pooling produce SV . A frozen global retriever performs Global Text–Scene Matching to obtain SG. Direction-specific Normalization & Fusion yields the bidirectional final rankings. Snowflakes mark modules frozen during gallery construction and retrieval. 
+
+3.2 Problem Formulation 
+
+Let D = {(qi, s i)}Li=1 pair descriptions Q = {qi}Li=1 with reconstructed scenes S = {si}Li=1 , where qi describes si.Pairwise scores Mij = S(qi, s j ) form a raw compatibility matrix M ∈ RL×L. Text-to-scene retrieval ranks scenes by row Mi, : for qi, with target si; scene-to-text retrieval ranks descriptions by column M:,j for sj , with target qj . Both directions reuse raw evidence and recompute candidate-axis normalization and ranking (Sec. 3.7). Scene sj has a metric, Z-up colored point cloud Psj = {(xn, a n)}, with xn ∈ R3 and RGB an. From Psj , the visual branch derives normals, occupancy, visibility, and a query-independent set Vsj of at most K cameras v = ( Av , R v , t v );
+
+Av denotes intrinsics and (Rv , t v ) the pose. These cameras expose complementary reconstructed surfaces and yield a reusable visual index for both directions. 3ViCam3D A P REPRINT 
+
+3.3 Candidate Camera Generation 
+
+Local XYZ geometry estimates horizontal floor support and constructs an admissible grid of camera centers using support and observed-point-clearance constraints. Deterministic farthest-point selection retains up to six positions. At each position, eight azimuths spaced by 45 ◦ combine with pitch angles of −30 ◦, approximately −8.53 ◦, and 15 ◦,yielding at most 144 candidates in position–azimuth–pitch order. Intrinsics use 640 ×480 images and focal lengths of 420 pixels. Appendix L.1 derives the floor estimate, admissible centers, and exact orientation set from the fixed protocol constants. These rules construct virtual camera poses directly from the reconstruction. Observed-point clearance measures separation from reconstructed geometry; free space behind missing geometry remains unknown. 
+
+3.4 Greedy Surface Coverage Initialization 
+
+Initialization is geometry-only and query-independent. We voxelize Ps at hocc ; each candidate casts Nrays = 160 ×120 = 19 ,200 rays on a fixed raster. Hv stores one first occupied-cell hit per successful ray, so |Hv |/N rays is the ray-hit fraction. We discard views below ρmin and quantize hits at hcov into the unique visible set Cs,v . Appendix Eq. 16 defines the exact traversal and depth. For eligible candidates Ps and budget K, define the optimal coverage value as 
+
+F ∗ 
+
+> cov
+
+(s, K ) = max   
+
+> V⊆P s,|V|≤ K
+
+∣∣∣∣∣⋃
+
+> v∈V
+
+Cs,v 
+
+∣∣∣∣∣ (1) Starting from V0 = U0 = ∅, the standard marginal-gain greedy update [19] selects 
+
+v⋆ = arg max 
+
+> v∈P s\Vt−1
+
+|Cs,v \ Ut−1|. (2) where Ut−1 = ⋃ 
+
+> v∈Vt−1
+
+Cs,v and Vt = Vt−1 ∪ { v⋆}. The rule favors new coverage over total visible area, with ties broken by candidate order. Algorithm 1 details the complete procedure, termed Greedy Surface Coverage (GSC), which outputs the ordered poses V (0)  
+
+> s
+
+= ( v1, . . . , v K ). The objective targets geometric observation diversity, while our retrieval experiments measure the resulting language relevance. 
+
+Algorithm 1 Greedy Surface Coverage ( GSC ) camera initialization. Fixed grids and first-hit rays define coverage and depth. S AVED PAD pads to K by fixed scene-seeded pseudorandom draws with replacement. 
+
+Require: Ordered candidates Pcand  
+
+> s
+
+, cloud Ps, budget K; fixed hocc , h cov , ρ min and Nrays = 160 ×120 
+
+Ensure: Ordered initial poses V (0) 
+
+> s
+
+1: Os ← VOXELIZE (Ps, h occ )
+
+2: Ps ← ∅
+
+3: for v ∈ P cand  
+
+> s
+
+in candidate order do 
+
+4: Hv ← FIRST HIT (Os, v ) ▷ one entry per hit ray 
+
+5: if |Hv |/N rays ≥ ρmin then 
+
+6: Cs,v ← UNIQUE CELLS (Hv , h cov )
+
+7: Ps ← P s ∪ { v}
+
+8: end if 
+
+9: end for 
+
+10: fail if Ps = ∅
+
+11: V ← () , U ← ∅
+
+12: while |V | < min( K, |P s|) do 
+
+13: v⋆ ← arg max  
+
+> v∈P s\V
+
+|Cs,v \ U |
+
+14: V ← APPEND (V, v ⋆)
+
+15: U ← U ∪ Cs,v ⋆
+
+16: end while 
+
+17: if |V | < K then 
+
+18: V ← SAVED PAD (V, Ps, K, s )
+
+19: end if 
+
+20: return V (0)  
+
+> s
+
+← V
+
+Dataset-specific view budgets, ablation protocols, and the padding convention are specified in Sec. 4.1 and Appendix K. 4ViCam3D A P REPRINT 
+
+3.5 Geometry-Supervised Camera Refinement 
+
+The camera network refines the GSC poses V (0)  
+
+> s
+
+. Each valid camera slot has a 157-dimensional geometry descriptor comprising pooled depth statistics, ray-hit support, cross-view novelty, the current pose, observed-point clearance, and scene extent. A shared MLP embeds each slot, concatenates its embedding with the masked mean context of all valid slots, and predicts five tanh-normalized updates (∆ x, ∆y, ∆z, ∆ψ, ∆θ). Each yaw or pitch update is bounded by 10 ◦.Appendix Eq. 15 maps all five normalized outputs to physical offsets and applies the cumulative pose bounds; roll and intrinsics remain fixed. Appendix E specifies the network layers. 
+
+Figure 2: Geometry-supervised camera-MLP training. For each GSC camera, eleven probes replace its pose while the other initial poses stay fixed. Joint-objective gains against Jλ(V (0)  
+
+> s
+
+) select the best valid target a∗ 
+
+> s,i
+
+and determine 
+
+ws,i . The MLP predicts ̂ as,i from 157-dimensional geometry features. Fixed targets and weights enter Lpose (Eq. 5). Black arrows show forward computation, and red dashed arrows show gradients through the pose prediction to MLP parameters Θ.Training uses a geometry-only teacher (Fig. 2). Quantizing the centers of all occupied voxels at resolution hcov 
+
+gives a fixed universe of Ncell surface cells for each scene. For a camera set V , its coverage fraction is C(V ) = 
+
+| ⋃ 
+
+> v∈V
+
+Cs,v |/N cell . Let nu(V ) be the pooled first-hit ray count for surface cell u ∈ { 1, . . . , N cell } and n0(V ) the back-ground count. With pu(V ) = nu(V )/ ∑Ncell  
+
+> ℓ=0
+
+nℓ(V ), the observation entropy is H(V ) = − ∑Ncell  
+
+> u=0
+
+pu(V ) log pu(V ),taking 0 log 0 = 0 . Both teacher targets and inference-time gains use 
+
+Jλ(V ) = (1 − λ)C(V ) + λ H(V )log( Ncell + 1) . (3) The main configuration uses λ = 0 .50 .For each initial slot, the teacher evaluates 11 actions comprising zero motion and positive or negative steps along each of the five predicted axes, at 80% of their bounds. Each probe replaces only that slot in V (0)  
+
+> s
+
+. The best valid positive-gain action supplies the normalized target a∗
+
+> s,i
+
+. The target is zero when no action improves the objective. Its joint-objective gain is gs,i ≥ 0. Let Ks ≤ K denote the number of valid, non-padded camera slots for scene s. With scene mean 
+
+¯gs = K−1
+
+> s
+
+∑Ks 
+
+> i=1
+
+gs,i , the gain weight is 
+
+ws,i = 1 + min 
+
+( gs,i 
+
+max(¯ gs, 10 −12 ) , 4
+
+)
+
+. (4) The MLP outputs a five-dimensional normalized prediction for XYZ, yaw, and pitch, denoted by ̂ as,i ∈ [−1, 1] 5. We minimize the gain-weighted displacement loss 
+
+Lpose = 15B
+
+> B
+
+∑
+
+> s=1
+
+∑ 
+
+> i
+
+ws,i 
+
+∥∥̂ as,i − a∗
+
+> s,i
+
+∥∥22∑ 
+
+> i
+
+ws,i 
+
+. (5) 5ViCam3D A P REPRINT 
+
+Both inner sums run over these Ks slots, and B is the number of scenes in the batch. The factor 1/5 averages errors over the five normalized components, and the outer mean weights scenes equally. Tensor padding is masked in context pooling and the loss. AdamW updates the MLP through Lpose , with teacher targets and gain weights fixed. At refinement round r ∈ { 1, . . . , R }, the MLP predicts offsets from V (r−1)  
+
+> s
+
+and produces the accepted pose sequence 
+
+V (r) 
+
+> s
+
+, with V (0)  
+
+> s
+
+the GSC initialization and Vs = V (R) 
+
+> s
+
+. We clip each proposal to the cumulative bounds relative to its initial GSC pose. In GSC slot order, we replace the current pose if the placement is geometrically valid, the first-hit fraction is at least 0.10, and the replacement increases the joint Jλ by more than 10 −12 . Each decision uses the poses already accepted in that round. A rejected slot keeps its current pose. Figure 1 names this sequential accept-or-keep procedure Adaptive Camera Update. Before the next round, we recompute the geometry features and the scene context from the accepted set. The main comparison uses two rounds (Sec. 4.3). We render the final sequence Vs once during query-independent index construction (Fig. 1). The fixed control sets Vs = V (0)  
+
+> s
+
+.
+
+3.6 Virtual Observation Index 
+
+We render the accepted camera sequence from XYZ/RGB using Surfel splats with estimated normals. Frozen EVA02-E-14-plus [24] supplies unit image and text features, 
+
+es,v = norm( Eimg (Rs,v )) , tq = norm( Etext (q)) , (6) where Rs,v is the rendered RGB image. We retain native 224 ×224 preprocessing, 1,024-dimensional features, and 77-token text context. Each branch receives the full query string and applies its native context limit. Camera construction, rendering, and image encoding occur once per scene. The resulting feature bank B(s) = {es,v }v∈Vs is reused across queries; online computation produces tq and its similarities to the cached descriptors. Cosine similarity cv (q, s ) = ⟨tq , e s,v ⟩ scores each observation. Normalized log-sum-exp (LSE), implemented stably with τ = 0 .03 , gives the visual score SV :
+
+SV (q, s ) = τ log 
+
+[
+
+1
+
+|Vs|
+
+∑
+
+> v∈Vs
+
+exp( cv (q, s )/τ )
+
+]
+
+. (7) The normalization makes the score invariant to duplicating the complete observation set, while selectively repeated views retain their relative weight. At small τ , LSE emphasizes the most compatible observations while retaining support from multiple views. Sorting SV over the complete gallery provides standalone visual retrieval. With feature dimension 
+
+d, scoring and descriptor storage scale as O(dKL ); camera construction, rendering, and encoding incur separate offline costs. 
+
+3.7 Integration with Existing Scene Retrievers 
+
+An existing retriever supplies SG(q, s ) = rθ (q, s ) through its native scene representation and text encoder. Its checkpoint and scores remain frozen during fusion, which requires no additional fitting. Each base method retains its original training and input history (Sec. 4.1). Using established score standardization [15, 18], we compute population statistics for each branch X ∈ { G, V } over the complete candidate set in the current retrieval direction and form the main combination as 
+
+ZX (q, s ) = SX (q, s ) − μX (q)
+
+σX (q) + 10 −12 , (8) 
+
+SG+V (q, s ) = (1 − γ)ZG(q, s ) + γZ V (q, s ). (9) For text-to-scene retrieval, each row is normalized across all gallery scenes for one text query. For scene-to-text retrieval, we transpose the raw score matrices and normalize across all candidate texts for one scene query. Each direction therefore uses its own statistics. We fix γ = 0 .75 in the main comparison after observed-validation exploration and share it across methods, text towers, datasets, and directions. Centering adds a query-constant term, so ranking is equivalent to raw-score mixing with coefficients (1 − γ)/(σG + 10 −12 ) and γ/ (σV + 10 −12 ). A constant row contributes zero. These gallery-dependent statistics standardize score dispersion across candidates. All query–candidate pairs require finite scores, and every scene requires eligible visual observations. Lexical candidate IDs resolve ties. The appendix reports the shared-weight selection and the current ablation protocols. 6ViCam3D A P REPRINT 
+
+# 4 Experiments 
+
+4.1 Experimental Setup Datasets and retrieval protocol. We use the official CrossOver splits of ScanNet [8] and 3RScan [23, 27], retaining scenes with both point clouds and referrals. The training/validation splits contain 1,151/291 and 1,073/149 scenes, respectively. Each validation scene contributes one query and one gallery candidate. Following CrossOver, we sample up to ten SceneVerse pairwise relational referrals [14] per scene without replacement, using a fixed seed and preserving split order. All branches receive the same resulting text and apply their native tokenizers. Query hashes are retained; exact string identity with the authors’ release is unverified. ScanNet reconstructed vertices and 3RScan OBJ/MTL textures supply XYZ/RGB. Camera construction and visibility use XYZ; Surfel rendering also uses RGB and estimated normals. We use reconstruction coordinates directly, without ground-truth axis alignment or instance filtering. Appendix K documents geometry compatibility cases and repeated view slots. 
+
+Camera policy and visual retrieval. The main comparison uses K = 12 on both datasets and two rounds of five-dimensional camera refinement with λ = 0 .50 . We train three camera seeds for 30 epochs on 128 geometry-only fitting scenes, retain 32 separate diagnostic scenes, and use the final-epoch checkpoints. All fitting and evaluation scenes in this comparison use the same view budget. V ICAM -I NDEX uses frozen EVA02-E-14-plus, normalized LSE with τ = 0 .03 , and the native 77-token context [24]. The initialization, supervision, pose, and acceptance ablations use ScanNet K = 12 and 3RScan K = 6 ; their full protocols appear in the appendix. 
+
+Base retrievers and training. We restrict the main comparison to the shared colored point-cloud galleries. The native UniScene3D pipeline requires additional RGB–pointmap pairs [17], and Retri3D relies on neural rendering of fitted scene representations [11]. We evaluate seven B ASE families. RoMa [10], IDeal Source [9], ESA [30], CRCL [21], and VSE ∞ [4] each use BERT and BiGRU, yielding ten fresh joint fits with one fixed training seed and native presets. These families share frozen DGCNN descriptors computed from XYZ using 200 patches of 1,024 points per scene. IDeal Source uses the fixed query without interactive enrichment. Checkpoints maximize equal-dataset validation text-to-scene Rsum3, with earliest-epoch tie breaking. Completed schedules span 13–300 epochs; Appendix J lists the presets and selected epochs. Text2SceneGraphMatcher and LangLoc are not included as base rows. Both assume semantic instance segmentation and typed 3D scene graphs, which fall outside the shared colored point-cloud input condition; their published retrieval evaluations also use ScanScribe/Human queries and gallery definitions rather than the CrossOver full galleries [5, 20]. LangLoc further treats scene retrieval as the first stage of pose-indexed localization and dialog-based disambiguation. Adapting either method would therefore change the input information and evaluation task rather than yield a matched base-retrieval comparison. CLIP2CLIP [5] retains frozen OpenAI CLIP ViT-B/32 and native scoring on fixed GSC Surfel banks. Because its source CLIP is neither fine-tuned nor retrained, it is training-free—operationally zero-shot with respect to target labels. CrossOver uses the official same-split checkpoint and native BLIP text and point towers, retaining its auxiliary RGB/CAD training exposure [23]. All base scores remain fixed in the fusion comparison. Thus, base-to-fusion gains measure the combined addition of reconstructed color and visual pretraining; matched-pool ablations isolate camera initialization. 
+
+Metrics and aggregation. We report R@1 and Rsum3= R@1 + R@5 + R@10 in percentage points and MRR on a 0–1 scale. Rankings use the complete gallery with lexical ID tie breaking. Camera seeds are ranked separately before their metrics are averaged. Macro results weight datasets equally; seven-family means first average text towers within each family, then weight families equally. The visual-only reference is shared across families. Reported values use two decimal places, with aggregation and contrasts computed before rounding. The appendix provides all six metrics, seed variability, and a concise account of paired uncertainty. 
+
+4.2 Main Results 
+
+Table 1 compares each base retriever, V ICAM -I NDEX , and their fusion in both directions. A one-round validation sweep over 21 weights, spaced by 0.05, selected γ = 0 .75 by mean bidirectional macro Rsum3. At this fixed weight, two rounds achieve the highest bidirectional validation mean among the three refinement policies (Sec. 4.3). The coefficient is shared across methods, text towers, datasets, directions, and camera seeds. Appendix B reports the complete results. 7ViCam3D A P REPRINT 
+
+Table 1: Bidirectional scene retrieval. Each indented +V ICAM 3D row combines V ICAM 3D with the base retriever immediately above. Bold marks the better value within each pair. 
+
+ScanNet 3RScan Method Text-to-scene Scene-to-text Text-to-scene Scene-to-text R@1 Rsum3 MRR R@1 Rsum3 MRR R@1 Rsum3 MRR R@1 Rsum3 MRR VICAM -I NDEX 11.80 90.95 0.23 6.87 73.54 0.17 8.28 73.38 0.19 6.49 69.57 0.17 
+
+BiGRU 
+
+VSE ∞ 0.00 5.50 0.02 0.69 7.22 0.03 0.67 12.08 0.04 0.67 12.08 0.04 +V ICAM 3D 10.42 81.90 0.21 5.61 70.68 0.16 7.61 63.53 0.17 4.47 55.48 0.14 
+
+ESA 1.72 22.68 0.06 1.03 9.97 0.04 0.67 22.15 0.06 2.01 18.79 0.06 +V ICAM 3D 12.03 94.27 0.23 7.67 75.03 0.18 7.61 78.08 0.18 7.61 73.38 0.18 
+
+CRCL 2.41 28.87 0.07 1.37 23.37 0.06 1.34 23.49 0.07 0.00 12.75 0.04 +V ICAM 3D 12.49 95.99 0.24 8.25 79.04 0.19 5.59 69.57 0.17 6.71 65.32 0.16 
+
+IDeal Source 7.56 64.26 0.16 5.50 53.95 0.14 4.70 68.46 0.15 6.71 64.43 0.15 +V ICAM 3D 12.26 97.37 0.25 9.28 84.19 0.20 11.63 92.39 0.23 7.38 81.21 0.20 
+
+RoMa 7.22 65.64 0.16 5.84 56.70 0.15 9.40 73.15 0.18 4.70 60.40 0.15 +V ICAM 3D 12.94 101.95 0.26 9.62 95.42 0.22 10.96 91.28 0.23 8.95 80.54 0.20 BERT 
+
+VSE ∞ 2.75 34.36 0.09 2.75 30.58 0.08 2.68 37.58 0.10 4.03 38.26 0.10 +V ICAM 3D 12.94 97.14 0.25 8.36 80.87 0.19 8.28 77.85 0.19 6.94 71.14 0.18 
+
+ESA 0.34 5.84 0.02 0.34 5.50 0.02 0.67 10.74 0.04 0.67 10.74 0.04 +V ICAM 3D 10.42 83.62 0.21 8.02 69.76 0.17 8.05 70.92 0.17 6.71 64.88 0.16 
+
+CRCL 1.37 24.05 0.06 1.37 20.27 0.06 2.68 31.54 0.09 3.36 32.89 0.09 +V ICAM 3D 11.91 95.42 0.24 8.71 79.15 0.19 7.38 75.62 0.18 8.05 76.73 0.18 
+
+IDeal Source 6.87 64.26 0.15 4.81 60.82 0.15 6.04 71.81 0.16 5.37 72.48 0.17 +V ICAM 3D 12.83 100.00 0.25 9.05 89.12 0.21 11.86 95.97 0.24 9.40 86.58 0.21 
+
+RoMa 7.22 64.95 0.16 6.53 67.01 0.16 5.37 71.81 0.16 7.38 69.80 0.17 +V ICAM 3D 12.14 101.60 0.25 11.68 91.98 0.23 11.19 91.28 0.23 9.17 85.23 0.21 Model-specific text encoders 
+
+CLIP2CLIP 2.75 27.84 0.08 2.06 24.74 0.07 1.34 22.15 0.06 2.01 16.78 0.06 +V ICAM 3D 7.33 76.86 0.18 7.90 70.10 0.17 7.61 65.32 0.16 6.26 60.18 0.16 
+
+CrossOver 6.19 68.04 0.16 5.84 62.89 0.15 7.38 67.11 0.17 8.72 70.47 0.18 +V ICAM 3D 13.63 103.32 0.26 10.31 92.67 0.22 7.61 85.91 0.20 9.62 84.56 0.21 
+
+Fusion improves Rsum3 over its corresponding base in all 48 dataset, direction, and text-encoder configurations. The equal-family base, visual-only, and fused means are 41.91, 82.16, and 86.38 for text-to-scene and 38.49, 71.56, and 77.53 for scene-to-text. Figure 3 exposes the full family-wise response. Because base-to-fusion gains also grow when the base is weak, they do not alone establish complementarity. ESA, CRCL, and VSE ∞ are image–text retrieval architectures retrained here on frozen DGCNN point-patch descrip-tors [4, 21, 30]. Their base Rsum3 ranges are only 15.35–26.99 (text-to-scene) and 11.25–22.32 (scene-to-text); their visual-heavy optima ( γ = 0 .80 –0.95 ) lie just 0.88–3.85 and 1.11–5.53 points above V ICAM -I NDEX , respectively. These rows mainly demonstrate a strong drop-in visual retriever. CLIP2CLIP is instead a two-CLIP control: frozen OpenAI CLIP on GSC views is combined with EVA-CLIP on refined views. Its 0.00/0.39-point text-to-scene/scene-to-text gains indicate redundant visual evidence, not point–text/visual complementarity. RoMa, IDeal Source, and CrossOver peak at γ = 0 .50 –0.65 , add 15.83–16.94/19.70–23.87 points in the two directions, and remain above V ICAM -I NDEX 
+
+over broad intervals; these families provide the main complementarity evidence. 8ViCam3D A P REPRINT 0 .25 .50 .75 1025 50 75 100 Macro Rsum3 (%)      
+
+> Text-to-scene
+> 0.25 .50 .75 1
+> Scene-to-text
+> ViCam-Index weight γ
+> RoMa IDeal Source CrossOver CRCL ESA VSE∞ CLIP2CLIP ViCam-Index
+
+Figure 3: Family-wise fusion sensitivity. The one-round 21-point validation grid varies the V ICAM -I NDEX weight in Fγ = (1 − γ)Z(G) + γZ (I). Curves average datasets, text towers, and three camera seeds. Dashed lines mark standalone V ICAM -I NDEX (81.92/69.54). Broad intervals above them indicate complementarity; crossings near γ = 1 
+
+are visual-dominated. 
+
+4.3 Ablation Studies 
+
+The following summaries isolate the main effect of each design choice. Full protocols, bidirectional tables, seed statistics, and geometric diagnostics are provided in the appendix to keep the main text focused on the findings. 
+
+The impact of camera initialization. With candidate pools, rendering, encoding, and dataset-specific budgets fixed, GSC achieves macro text-to-scene Rsum3 of 83.40, compared with 55.82 for Uniform and 54.26 for five-seed Random. These controls evaluate the initial views before learned refinement (Appendix D). Table 2: Observation-budget ablation. GSC standalone text-to-scene macro Rsum3 across both datasets.            
+
+> Views K612 18 24 30 Rsum3 81.00 81.39 81.38 78.00 78.07
+
+The impact of observation budget. Table 2 shows that retrieval peaks at K = 12 and does not improve monotonically with more views. From 6 to 30 views, mean preparation time increases from 12.08 to 14.61 seconds per scene and descriptor storage from 10.31 to 51.21 MiB. Appendix H reports the per-dataset results and measurement conditions. 
+
+The impact of camera supervision. Among five coefficients, λ = 0 .50 gives the highest mean ScanNet text-to-scene Rsum3, 93.13, compared with 86.94 for fixed GSC. The best observed coefficient varies across datasets and retrieval directions (Appendix E). 
+
+The impact of pose degrees of freedom. At λ = 0 .50 , XYZ/yaw/pitch refinement gives the highest mean text-to-scene Rsum3 on ScanNet (93.13). Individual angular contributions remain uncertain across the three matched seeds (Appendix F). 
+
+The impact of geometric acceptance. Adding the gain check to geometric validity increases the final geomet-ric objective on both datasets. Text-to-scene Rsum3 changes by +2 .29 points on ScanNet and −1.12 on 3RScan (Appendix G). 
+
+The impact of refinement rounds. Relative to two rounds, adaptive refinement adds 2.92 points to macro visual text-to-scene Rsum3 (Appendix C). Figure 4 shows the additional scene detail visible after two accepted updates. 9ViCam3D A P REPRINT (a) ScanNet 
+
+scene0598_02 
+
+## (b) ScanNet 
+
+scene0131_00 
+
+## (c) 3RScan 
+
+10b1792a 
+
+## Before (GSC) After (2 rounds) 
+
+Figure 4: Scene detail revealed by camera refinement. Each column shows Surfel renderings of one validation scene from the same camera slot at its initial GSC pose (top) and after two accepted camera actions (bottom). Cyan boxes highlight (a) newly visible shelving, (b) more of the desk and office chair, and (c) wall art and a rug beyond the foreground occluder. 
+
+The impact of the vision–language backbone. EVA remains strongest in both retrieval directions, with OpenCLIP bigG/14 the closest substitute (Table 3). Appendix I reports the visual-only results and per-dataset metrics. Table 3: Vision–language backbone ablation. Fused macro Rsum3 at γ = 0 .75 .Backbone Text →scene Scene →text EVA02-E-14-plus [24] 86.38 77.53 
+
+OpenCLIP bigG/14 [7] 68.92 65.00 SigLIP 2 Base/16 [26] 62.39 41.81 
+
+# 5 Conclusion and Limitations 
+
+VICAM 3D provides a geometry-supervised virtual camera pipeline to build highly effective, reusable visual indices for bidirectional text–3D scene retrieval. By combining Greedy Surface Coverage with learned pose refinement, it dynamically captures discriminative views from colored point clouds without manual annotations. Crucially, utilizing surfel rendering and frozen image–text models completely bypasses the computational bottleneck of per-scene neural fitting. Under a compact 12-view budget, our fused approach achieves 86.38 and 77.53 macro Rsum3 for text-to-scene and scene-to-text retrieval on ScanNet and 3RScan. Furthermore, evaluations across seven retriever families yield a critical insight: while ensembling pure 2D models produces redundant visual evidence, seamlessly fusing our geometry-aware 2D index with 3D-native retrievers unlocks broad complementary gains. Despite its plug-and-play efficiency, our approach has limitations. The evaluation assumes metric, Z-up indoor reconstructions, and surfel quality heavily relies on initial point density and estimated normals. Furthermore, because the reported validation galleries informed our development, checkpoint, and hyperparameter selection, independent locked evaluation is required to fully assess generalization. Addressing these constraints and exploring alternative camera initializers remain valuable directions for future work to further bridge the modality gap in cross-modal 3D understanding. 10 ViCam3D A P REPRINT 
+
+# References 
+
+[1] Panos Achlioptas, Ahmed Abdelreheem, Fei Xia, Mohamed Elhoseiny, and Leonidas J. Guibas. ReferIt3D: Neural listeners for fine-grained 3D object identification in real-world scenes. In Computer Vision – ECCV , pages 422–440, 2020. [2] Simion-Vlad Bogolin, Ioana Croitoru, Hailin Jin, Yang Liu, and Samuel Albanie. Cross modal retrieval with querybank normalisation. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 5194–5205, 2022. [3] Dave Zhenyu Chen, Angel X. Chang, and Matthias Nießner. ScanRefer: 3D object localization in RGB-D scans using natural language. In Computer Vision – ECCV , pages 202–221, 2020. [4] Jiacheng Chen, Hexiang Hu, Hao Wu, Yuning Jiang, and Changhu Wang. Learning the best pooling strategy for visual semantic embedding. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , 2021. [5] Jiaqi Chen, Daniel Barath, Iro Armeni, Marc Pollefeys, and Hermann Blum. “Where am I?” Scene Retrieval with Language. In 
+
+European Conference on Computer Vision , 2024. [6] Timothy Chen, Adam Dai, Maximilian Adang, Grace Gao, and Mac Schwager. Coverage Optimization for Camera View Selection. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 19443–19451, 2026. [7] Mehdi Cherti, Romain Beaumont, Ross Wightman, Mitchell Wortsman, Gabriel Ilharco, Cade Gordon, Christoph Schuhmann, Ludwig Schmidt, and Jenia Jitsev. Reproducible scaling laws for contrastive language-image learning. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 2818–2829, 2023. [8] Angela Dai, Angel X. Chang, Manolis Savva, Maciej Halber, Thomas Funkhouser, and Matthias Niessner. ScanNet: Richly-annotated 3D reconstructions of indoor scenes. In Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition , pages 2432–2443, 2017. [9] Yanglin Feng, Yongxiang Li, Yuan Sun, Yang Qin, Dezhong Peng, and Peng Hu. Interactive Cross-modal Learning for Text-3D Scene Retrieval. In Advances in Neural Information Processing Systems , pages 97972–97992. Curran Associates, Inc., 2025. [10] Yanglin Feng, Yang Qin, Dezhong Peng, Hongyuan Zhu, Xi Peng, and Peng Hu. PointCloud-Text Matching: Benchmark Dataset and Baseline. IEEE Transactions on Multimedia , 2025. [11] Yushi Guan, Daniel Kwan, Jean Sebastien Dandurand, Xi Yan, Ruofan Liang, Yuxuan Zhang, Nilesh Jain, Nilesh Ahuja, Selvakumar Panneer, and Nandita Vijaykumar. Retri3D: 3D Neural Graphics Representation Retrieval. In International Conference on Learning Representations , 2025. [12] Abdullah Hamdi, Silvio Giancola, and Bernard Ghanem. MVTN: Multi-View Transformation Network for 3D Shape Recognition. In Proceedings of the IEEE/CVF International Conference on Computer Vision , pages 1–11, 2021. [13] Zhening Huang, Xiaoyang Wu, Xi Chen, Hengshuang Zhao, Lei Zhu, and Joan Lasenby. OpenIns3D: Snap and Lookup for 3D Open-vocabulary Instance Segmentation. In European Conference on Computer Vision , 2024. [14] Baoxiong Jia, Yixin Chen, Huangyue Yu, Yan Wang, Xuesong Niu, Tengyu Liu, Qing Li, and Siyuan Huang. SceneVerse: Scaling 3D vision-language learning for grounded scene understanding. In European Conference on Computer Vision , 2024. [15] Antoine Louis, Gijs van Dijck, and Gerasimos Spanakis. Know when to fuse: Investigating non-english hybrid retrieval in the legal domain. In Proceedings of the 31st International Conference on Computational Linguistics , pages 4293–4312. Association for Computational Linguistics, 2025. [16] Ye Mao, Weixun Luo, Ranran Huang, Junpeng Jing, and Krystian Mikolajczyk. POMA-3D: The Point Map Way to 3D Scene Understanding. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) Findings ,pages 7282–7292, 2026. [17] Ye Mao, Weixun Luo, Ranran Huang, Junpeng Jing, and Krystian Mikolajczyk. RGB-Pointmap Pretraining for Unified 3D Scene Understanding. arXiv preprint arXiv:2604.02546 , 2026. [18] Ilya Markov, Avi Arampatzis, and Fabio Crestani. Unsupervised Linear Score Normalization Revisited. In Proceedings of the 35th International ACM SIGIR Conference on Research and Development in Information Retrieval , pages 1161–1162, 2012. [19] George L. Nemhauser, Laurence A. Wolsey, and Marshall L. Fisher. An Analysis of Approximations for Maximizing Submodular Set Functions—I. Mathematical Programming , 14:265–294, 1978. [20] Shaurya Kishore Panwar, Roham Zendehdel Nobari, Shirley Feng Yi Lau, Abu Bakr Rahman Shaik, Manuel Günther, Marc Pollefeys, and Daniel Barath. LangLoc: Tell Me What You See. In European Conference on Computer Vision , 2026. [21] Yang Qin, Yuan Sun, Dezhong Peng, Joey Tianyi Zhou, Xi Peng, and Peng Hu. Cross-modal active complementary learning with self-refining correspondence. In Advances in Neural Information Processing Systems , 2023. [22] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, Gretchen Krueger, and Ilya Sutskever. Learning Transferable Visual Models From Natural Language Supervision. In Proceedings of the 38th International Conference on Machine Learning , pages 8748–8763. PMLR, 2021. [23] Sayan Deb Sarkar, Ondrej Miksik, Marc Pollefeys, Daniel Barath, and Iro Armeni. CrossOver: 3D Scene Cross-Modal Alignment. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 8985–8994, 2025. [24] Quan Sun, Yuxin Fang, Ledell Wu, Xinlong Wang, and Yue Cao. EVA-CLIP: Improved Training Techniques for CLIP at Scale. 
+
+arXiv preprint arXiv:2303.15389 , 2023. 
+
+11 ViCam3D A P REPRINT 
+
+[25] Yifan Sun, Qixing Huang, Dun-Yu Hsiao, Li Guan, and Gang Hua. Learning View Selection for 3D Scenes. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 14464–14473, 2021. [26] Michael Tschannen, Alexey Gritsenko, Xiao Wang, Muhammad Ferjad Naeem, Ibrahim Alabdulmohsin, Nikhil Parthasarathy, Talfan Evans, Lucas Beyer, Ye Xia, Basil Mustafa, Olivier Hénaff, Jeremiah Harmsen, Andreas Steiner, and Xiaohua Zhai. SigLIP 2: Multilingual vision-language encoders with improved semantic understanding, localization, and dense features. 
+
+arXiv preprint arXiv:2502.14786 , 2025. [27] Johanna Wald, Armen Avetisyan, Nassir Navab, Federico Tombari, and Matthias Niessner. RIO: 3D object instance re-localization in changing indoor environments. In Proceedings of the IEEE/CVF International Conference on Computer Vision ,pages 7657–7666, 2019. [28] Yimu Wang, Xiangru Jian, and Bo Xue. Balance Act: Mitigating Hubness in Cross-Modal Retrieval with Query and Gallery Banks. In Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing , pages 10542–10567. Association for Computational Linguistics, 2023. [29] Duo Zheng, Shijia Huang, and Liwei Wang. Video-3D LLM: Learning Position-Aware Video Representation for 3D Scene Understanding. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , 2025. [30] Hongguang Zhu, Chunjie Zhang, Yunchao Wei, Shujuan Huang, and Yao Zhao. ESA: External space attention aggregation for image-text retrieval. IEEE Transactions on Circuits and Systems for Video Technology , 2023. 
+
+12 ViCam3D A P REPRINT 
+
+# Appendix 
+
+# A Evaluation Protocol 
+
+This supplement details the CrossOver-split ScanNet/3RScan experiments. The paired validation galleries contain 291 and 149 scenes, respectively. Both retrieval directions share raw scores, with candidate-axis normalization and fusion recomputed for each direction. Macro results weight datasets equally; seven-family means first average BERT and BiGRU within each applicable family, then weight families equally. CLIP2CLIP and CrossOver each retain their native text encoder. B ASE denotes an existing retriever, V ICAM -I NDEX the standalone visual retriever, and each named retriever+V ICAM 3D entry their score-level combination. The virtual observation branch constructs its index directly from metric, Z-up colored point clouds, without acquisition image–pose pairs, external pointmaps, or per-scene neural fitting. ScanNet vertex RGB and decoded 3RScan OBJ/MTL textures supply the colors. Camera placement and visibility use XYZ. 
+
+Camera budgets and refinement rounds. The main comparison and backbone substitution use K = 12 on both datasets, two refinement rounds, λ = 0 .50 , and visual fusion weight γ = 0 .75 . The round ablation reuses these checkpoints for one, two, or adaptive rounds. The initialization, supervision, pose, and acceptance studies use ScanNet 
+
+K = 12 and 3RScan K = 6 : initialization evaluates fixed poses, and the three learned-policy ablations use one refinement round. Their camera models are fitted separately from the uniform-K = 12 models, using matched seeds and training scenes. The observation-budget study evaluates fixed GSC poses at K ∈ { 6, 12 , 18 , 24 , 30 }.
+
+A.1 Metrics and Uncertainty 
+
+We report R@1, R@5, R@10, R@20, Rsum3 (R@1+R@5+R@10), and MRR. Recall and Rsum3 are in percentage points; MRR uses a 0–1 scale. Values are displayed to two decimal places, with aggregation and contrasts computed before rounding. Learned results average three camera seeds; ± denotes their sample standard deviation where shown. Random uses five view-bank seeds. Main, round, and backbone tables report means. Paired bootstrap analyses retain the full galleries and resample physical-source families (138 on ScanNet and 46 on 3RScan). Initialization controls use 20,000 draws; learned-camera studies use 5,000 draws and also resample matched camera seeds. Pointwise 95% intervals quantify variation over these resampled units conditional on the saved galleries, checkpoints, and view banks. Base-training, bank-regeneration, and validation-selection variability fall outside this scope. 
+
+# B Complete Bidirectional Main Results 
+
+Tables 4 and 5 report all six metrics for two refinement rounds at K = 12 and λ = 0 .50 . Each camera seed has its own rankings, and the tables average their metrics. All seeds share the original base scores. Macro Rsum3 (mean ±
+
+sample SD) is 82 .16 ± 1.44 for the visual index and 86 .38 ± 1.17 after fusion in text-to-scene retrieval; the scene-to-text values are 71 .56 ± 0.25 and 77 .53 ± 0.54 . Each seed is aggregated across text encoders, families, and datasets before computing the standard deviation. The one-round validation grid selected γ = 0 .75 from 21 candidates spaced by 0.05 using bidirectional macro Rsum3, then MRR, R@1, and the smaller γ for ties. We use the fixed γ = 0 .75 across the round ablation. At this weight, the one-round, two-round, and adaptive policies reach bidirectional macro Rsum3 of 81.53, 81.95, and 81.85 on the validation galleries. The two-round result is the main protocol. Appendix C gives the refinement-round comparison. 13 ViCam3D A P REPRINT 
+
+Table 4: Complete text-to-scene results at γ = 0 .75 . The main protocol uses two refinement rounds at K = 12 and 
+
+λ = 0 .50 on both datasets. V ICAM -I NDEX and combined rows give three-seed mean metrics. Bold compares the base/combined pair at displayed precision. 
+
+Method ScanNet 3RScan R@1 R@5 R@10 R@20 Rsum3 MRR R@1 R@5 R@10 R@20 Rsum3 MRR VICAM -I NDEX 11.80 32.19 46.96 63.34 90.95 0.23 8.28 26.85 38.26 58.17 73.38 0.19 
+
+BiGRU 
+
+VSE ∞ 0.00 1.72 3.78 6.53 5.50 0.02 0.67 4.03 7.38 13.42 12.08 0.04 VSE ∞+V ICAM 3D 10.42 29.21 42.27 59.45 81.90 0.21 7.61 22.82 33.11 52.13 63.53 0.17 
+
+ESA 1.72 8.25 12.71 20.62 22.68 0.06 0.67 7.38 14.09 25.50 22.15 0.06 ESA+V ICAM 3D 12.03 34.82 47.42 64.95 94.27 0.23 7.61 26.85 43.62 58.39 78.08 0.18 
+
+CRCL 2.41 8.93 17.53 26.12 28.87 0.07 1.34 7.38 14.77 26.85 23.49 0.07 CRCL+V ICAM 3D 12.49 34.71 48.80 67.47 95.99 0.24 5.59 22.82 41.16 59.28 69.57 0.17 
+
+IDeal Source 7.56 23.02 33.68 45.70 64.26 0.16 4.70 24.16 39.60 53.69 68.46 0.15 ID EAL SOURCE +V ICAM 3D 12.26 35.74 49.37 71.82 97.37 0.25 11.63 32.89 47.87 66.44 92.39 0.23 
+
+RoMa 7.22 22.68 35.74 49.14 65.64 0.16 9.40 26.85 36.91 50.34 73.15 0.18 ROMA+V ICAM 3D 12.94 35.51 53.49 71.71 101.95 0.26 10.96 34.23 46.09 60.85 91.28 0.23 BERT 
+
+VSE ∞ 2.75 11.34 20.27 38.49 34.36 0.09 2.68 12.75 22.15 37.58 37.58 0.10 VSE ∞+V ICAM 3D 12.94 35.40 48.80 69.30 97.14 0.25 8.28 27.96 41.61 60.63 77.85 0.19 
+
+ESA 0.34 1.72 3.78 6.87 5.84 0.02 0.67 3.36 6.71 14.09 10.74 0.04 ESA+V ICAM 3D 10.42 30.24 42.96 58.88 83.62 0.21 8.05 25.28 37.58 52.13 70.92 0.17 
+
+CRCL 1.37 7.90 14.78 25.43 24.05 0.06 2.68 11.41 17.45 33.56 31.54 0.09 CRCL+V ICAM 3D 11.91 36.08 47.42 65.64 95.42 0.24 7.38 27.74 40.49 58.61 75.62 0.18 
+
+IDeal Source 6.87 20.62 36.77 50.17 64.26 0.15 6.04 23.49 42.28 58.39 71.81 0.16 ID EAL SOURCE +V ICAM 3D 12.83 35.97 51.20 69.99 100.00 0.25 11.86 35.79 48.32 63.76 95.97 0.24 
+
+RoMa 7.22 21.31 36.43 48.45 64.95 0.16 5.37 26.85 39.60 52.35 71.81 0.16 ROMA+V ICAM 3D 12.14 37.00 52.46 71.59 101.60 0.25 11.19 33.56 46.53 66.00 91.28 0.23 Model-specific text encoders 
+
+CLIP2CLIP 2.75 9.62 15.46 22.34 27.84 0.08 1.34 8.72 12.08 19.46 22.15 0.06 CLIP2CLIP+V ICAM 3D 7.33 27.03 42.50 59.34 76.86 0.18 7.61 23.71 34.00 52.13 65.32 0.16 
+
+CrossOver 6.19 25.43 36.43 50.86 68.04 0.16 7.38 24.16 35.57 53.69 67.11 0.17 CROSS OVER +V ICAM 3D 13.63 37.11 52.58 71.71 103.32 0.26 7.61 29.31 48.99 66.22 85.91 0.20 
+
+14 ViCam3D A P REPRINT 
+
+Table 5: Complete scene-to-text results at γ = 0 .75 . The main protocol uses two refinement rounds at K = 12 and 
+
+λ = 0 .50 on both datasets. V ICAM -I NDEX and combined rows give three-seed mean metrics. Bold compares the base/combined pair at displayed precision. 
+
+Method ScanNet 3RScan R@1 R@5 R@10 R@20 Rsum3 MRR R@1 R@5 R@10 R@20 Rsum3 MRR VICAM -I NDEX 6.87 26.69 39.98 57.39 73.54 0.17 6.49 27.07 36.02 50.56 69.57 0.17 
+
+BiGRU 
+
+VSE ∞ 0.69 2.75 3.78 7.22 7.22 0.03 0.67 4.03 7.38 14.09 12.08 0.04 VSE ∞+V ICAM 3D 5.61 25.54 39.52 56.13 70.68 0.16 4.47 19.91 31.10 49.22 55.48 0.14 
+
+ESA 1.03 3.09 5.84 15.12 9.97 0.04 2.01 6.71 10.07 22.15 18.79 0.06 ESA+V ICAM 3D 7.67 26.12 41.24 58.88 75.03 0.18 7.61 28.19 37.58 53.91 73.38 0.18 
+
+CRCL 1.37 6.87 15.12 26.12 23.37 0.06 0.00 3.36 9.40 20.13 12.75 0.04 CRCL+V ICAM 3D 8.25 28.52 42.27 60.14 79.04 0.19 6.71 22.82 35.79 51.01 65.32 0.16 
+
+IDeal Source 5.50 18.56 29.90 43.99 53.95 0.14 6.71 20.81 36.91 51.68 64.43 0.15 ID EAL SOURCE +V ICAM 3D 9.28 30.81 44.10 62.43 84.19 0.20 7.38 32.44 41.39 58.84 81.21 0.20 
+
+RoMa 5.84 19.93 30.93 49.83 56.70 0.15 4.70 21.48 34.23 51.01 60.40 0.15 ROMA+V ICAM 3D 9.62 35.97 49.83 64.72 95.42 0.22 8.95 30.43 41.16 57.94 80.54 0.20 BERT 
+
+VSE ∞ 2.75 8.59 19.24 32.30 30.58 0.08 4.03 12.08 22.15 36.91 38.26 0.10 VSE ∞+V ICAM 3D 8.36 29.78 42.73 60.48 80.87 0.19 6.94 26.40 37.81 55.48 71.14 0.18 
+
+ESA 0.34 1.72 3.44 6.87 5.50 0.02 0.67 3.36 6.71 13.42 10.74 0.04 ESA+V ICAM 3D 8.02 23.71 38.03 55.10 69.76 0.17 6.71 24.16 34.00 51.01 64.88 0.16 
+
+CRCL 1.37 6.53 12.37 25.43 20.27 0.06 3.36 10.74 18.79 34.23 32.89 0.09 CRCL+V ICAM 3D 8.71 26.35 44.10 57.73 79.15 0.19 8.05 25.50 43.18 54.81 76.73 0.18 
+
+IDeal Source 4.81 21.99 34.02 50.17 60.82 0.15 5.37 26.17 40.94 54.36 72.48 0.17 ID EAL SOURCE +V ICAM 3D 9.05 33.91 46.16 63.46 89.12 0.21 9.40 32.44 44.74 63.98 86.58 0.21 
+
+RoMa 6.53 25.09 35.40 49.83 67.01 0.16 7.38 24.83 37.58 51.01 69.80 0.17 ROMA+V ICAM 3D 11.68 32.07 48.22 69.42 91.98 0.23 9.17 31.32 44.74 59.06 85.23 0.21 Model-specific text encoders 
+
+CLIP2CLIP 2.06 8.59 14.09 24.40 24.74 0.07 2.01 5.37 9.40 19.46 16.78 0.06 CLIP2CLIP+V ICAM 3D 7.90 23.60 38.60 55.67 70.10 0.17 6.26 21.92 31.99 48.77 60.18 0.16 
+
+CrossOver 5.84 23.02 34.02 48.45 62.89 0.15 8.72 25.50 36.24 52.35 70.47 0.18 CROSS OVER +V ICAM 3D 10.31 33.68 48.68 67.70 92.67 0.22 9.62 29.75 45.19 60.40 84.56 0.21 
+
+15 ViCam3D A P REPRINT 
+
+# C The Impact of Refinement Rounds 
+
+The three main-comparison checkpoints, trained with K = 12 on both datasets at λ = 0 .50 , are reused across all round policies. Following the main paper, r indexes refinement rounds, R denotes their total count, and V (r) 
+
+> s
+
+is the accepted pose sequence after round r. Each round recomputes geometry descriptors and pooled scene context from V (r−1)  
+
+> s
+
+.Cumulative pose offsets remain bounded relative to V (0)  
+
+> s
+
+. Proposals are processed in GSC order and accepted when position validity, a first-hit fraction of at least 0.10, and a gain greater than 10 −12 in J0.50 are satisfied. The fixed policies stop after one or two rounds. Adaptive refinement stops after a complete round when at least 11 slots retain their poses, with a cap of ten rounds. Each policy renders and encodes only its final views. Visual pooling uses τ = 0 .03 ; fusion uses direction-specific row statistics and fixed visual/base weights of 0.75/0.25. Rankings retain the full galleries and lexical tie breaking. Fused results average text towers within each family, then weight the seven families and two datasets equally. 
+
+Retrieval and geometric effects. Table 6 reports the complete comparison. Two rounds achieve the highest bidirec-tional fused macro Rsum3, 81.95, compared with 81.53 for one round and 81.85 for adaptive refinement. Relative to two rounds, adaptive refinement raises macro text-to-scene Rsum3 by 2.92 points for the visual index and 0.15 after fusion. The scene-to-text changes are +0 .40 and −0.34 , respectively. The fused contrasts have paired 95% intervals of 
+
+[−1.55 , 1.74] and [−1.83 , 1.08] in the two directions. Adaptive refinement reaches a median of six rounds in each dataset. Relative to two rounds, its macro geometric objective increases by 7.36 × 10 −3 and coverage by 0.69 percentage points. The stopping threshold ends 1,232 scene–seed runs, including 67 at round ten; the remaining 88 reach the cap with more than one accepted move. Tables 7 and 8 report geometry and stopping behavior. 
+
+Paired preparation cost. Timing uses the same 16 scenes per dataset and three seeds, giving 96 pairs on an RTX 3090 with two pinned CPU cores. It includes geometric preparation from given GSC poses, refinement, Surfel preparation and rendering, and native batch-16 FP16 EVA encoding. Conditions rerender and re-encode their final views in balanced order; shared preparation and common early rounds contribute the same measured times to each applicable condition. Two rounds save 0.59 seconds relative to adaptive refinement. Table 6: Camera-refinement rounds by dataset. Visual and fused Rsum3 average three seeds. Fused scores average seven families at γ = 0 .75 . Prep. is in seconds.                                                        
+
+> Text-to-scene Scene-to-text Dataset Policy Visual Fused Visual Fused Prep. (s) ScanNet One round 89.35 93.49 72.85 80.99 2.41 Two rounds 90.95 93.54 73.54 81.48 2.56 Adaptive 91.87 93.32 74.11 80.68 3.17 3RScan One round 74.50 79.23 66.22 72.42 3.04 Two rounds 73.38 79.21 69.57 73.57 3.18 Adaptive 78.30 79.72 69.80 73.68 3.75 Macro One round 81.92 86.36 69.54 76.71 2.72 Two rounds 82.16 86.38 71.56 77.53 2.87 Adaptive 85.08 86.52 71.96 77.18 3.46
+
+Table 7: Geometric effect of continued refinement. Coverage is the observed fraction of the scene coverage cells, expressed as a percentage. The objective is displayed as 100 J0.50 .                         
+
+> 100 J0.50 Coverage (%) Dataset One Two Adaptive One Two Adaptive ScanNet 80.26 80.90 81.50 78.37 78.70 79.24 3RScan 80.31 81.22 82.10 84.96 85.56 86.41 Macro 80.28 81.06 81.80 81.67 82.13 82.82
+
+16 ViCam3D A P REPRINT 
+
+Table 8: Adaptive stop rounds. Each count represents one scene and one seed. Threshold and cap counts separate the two stop reasons at round 10. 
+
+Round ScanNet 3RScan Total Threshold Cap 1 0 0 0 0 02 3 0 3 3 03 43 14 57 57 04 115 61 176 176 05 169 76 245 245 06 149 83 232 232 07 155 76 231 231 08 83 57 140 140 09 54 27 81 81 010 102 53 155 67 88 
+
+# D The Impact of Camera Initialization 
+
+At ScanNet K = 12 and 3RScan K = 6 , we compare Greedy Surface Coverage (GSC), Uniform, and five-seed Random as camera initializers. All arms share candidates, geometry, rendering, frozen EVA features and normalized LSE at τ = 0 .03 . Each renders its initial poses directly, without learned offsets or base fusion. GSC also initializes the separate learned XYZ/yaw/pitch module. These controls assess the visual evidence supplied by the initial camera set. All scores were recomputed from frozen features. After eligibility filtering, Uniform floors equally spaced indices from zero to M − 1 in position–azimuth–pitch order, where M is the eligible count. Coverage and Random use prefixes of fixed nested sequences; Random keeps the first 12 or 6 cameras for each of five fixed seeds. All selected cameras are distinct. Random reports mean ± sample SD over seed metrics, with dataset averaging performed within seed before macro SD. These budgets were selected on the same validation galleries, so the estimates characterize the saved galleries and banks. Table 9: Text-to-scene initialization ablation, ScanNet K = 12 / 3RScan K = 6 .                                                                      
+
+> Dataset Initializer R@1 R@5 R@10 R@20 Rsum3 MRR ScanNet Coverage 9.97 31.27 45.70 60.82 86.94 0.21 ScanNet Uniform 6.87 23.71 36.77 49.14 67.35 0.16 ScanNet Random 7.84 ±1.18 23.09 ±2.49 34.36 ±1.90 47.56 ±2.31 65.29 ±5.37 0.16 ±0.01 3RScan Coverage 10.74 28.19 40.94 57.05 79.87 0.19 3RScan Uniform 3.36 18.12 22.82 36.24 44.30 0.11 3RScan Random 4.03 ±1.06 15.17 ±3.20 24.03 ±4.44 36.91 ±5.62 43.22 ±8.24 0.11 ±0.02 Macro Coverage 10.35 29.73 43.32 58.94 83.40 0.20 Macro Uniform 5.11 20.92 29.79 42.69 55.82 0.14 Macro Random 5.93 ±1.03 19.13 ±2.50 29.20 ±2.66 42.24 ±3.06 54.26 ±6.01 0.13 ±0.01
+
+Table 10: Scene-to-text initialization ablation, ScanNet K = 12 / 3RScan K = 6 .                                                                      
+
+> Dataset Initializer R@1 R@5 R@10 R@20 Rsum3 MRR ScanNet Coverage 7.56 27.84 40.55 55.33 75.95 0.18 ScanNet Uniform 5.15 19.93 30.24 43.99 55.33 0.14 ScanNet Random 5.02 ±0.79 19.45 ±2.07 30.17 ±2.54 45.36 ±1.46 54.64 ±4.26 0.13 ±0.01 3RScan Coverage 5.37 28.86 38.93 52.35 73.15 0.17 3RScan Uniform 4.03 16.11 23.49 36.24 43.62 0.11 3RScan Random 2.82 ±1.10 14.09 ±1.71 22.01 ±2.20 33.29 ±3.57 38.93 ±4.55 0.10 ±0.01 Macro Coverage 6.46 28.35 39.74 53.84 74.55 0.17 Macro Uniform 4.59 18.02 26.87 40.11 49.48 0.12 Macro Random 3.92 ±0.43 16.77 ±1.79 26.09 ±2.22 39.32 ±2.25 46.78 ±4.14 0.12 ±0.01
+
+Results. GSC achieves macro text-to-scene Rsum3 of 83.40, compared with 55.82 for Uniform and 54 .26 ± 6.01 for Random. The corresponding scene-to-text values are 74.55, 49.48, and 46 .78 ± 4.14 . The gains over both controls are positive in the paired analysis. Section E uses this fixed GSC bank as the reference for learned refinement at the same budgets. 17 ViCam3D A P REPRINT 
+
+# E The Impact of Camera Supervision 
+
+Tables 11 and 12 report standalone visual retrieval in both directions on 291 ScanNet scenes at K = 12 and 149 3RScan scenes at K = 6 . All settings share the GSC initial poses, Surfel renderer, frozen EVA encoder, and normalized LSE with τ = 0 .03 . The coefficient λ weights normalized observation entropy in the geometric objective; γ denotes the separate score-fusion coefficient. Each camera slot supplies a 157-dimensional geometry descriptor. Three 6 × 8 pooled maps encode log-normalized first-hit depth, ray-hit support, and cross-view novelty (144 values). The remaining 13 values encode normalized XYZ, sine/cosine of yaw and pitch, clearance, hit fraction, view coverage fraction, and log-scaled scene extent. The network has two width-64 local ReLU layers, masked mean scene context, a further width-64 ReLU layer, and a five-output tanh head, totaling 22,853 parameters. It predicts bounded XYZ/yaw/pitch updates with fixed roll and intrinsics. For each λ ∈ { 0.00 , 0.25 , 0.50 , 0.75 , 1.00 }, three matched seeds (20261117, 20261118, 20261119) align initial weights across settings. Each dataset contributes 64 fitting and 16 diagnostic scenes. All camera models, including the uniform-K = 12 main models, use AdamW with learning rate 10 −3, weight decay 10 −4, batches of eight scenes, and 30 epochs, retaining the final checkpoint. Feature standardization uses equally weighted fitting-scene moments, a standard-deviation floor of 0.05, and clipping to [−8, 8] . Padding is masked in context pooling and regression, and the loss weights scenes equally. The five coefficients share the 11 candidate teacher actions and the acceptance-rule form; λ
+
+changes the selected targets and objective gains. This sweep evaluates one refinement round. Table 11: ScanNet camera supervision at K = 12 . Learned rows report mean ± sample SD across three seeds. Fixed GSC is a single reference. Bold marks the highest learned Rsum3 mean in each direction.                                                                               
+
+> λR@1 R@5 R@10 R@20 Rsum3 MRR
+> Text-to-scene
+> Fixed GSC 9.97 31 .27 45 .70 60 .82 86 .94 0.21 0.00 10 .54 ±0.52 32 .07 ±0.52 45 .70 ±2.41 61 .05 ±0.40 88 .32 ±2.59 0.22 ±0.01 0.25 11 .34 ±0.69 33 .68 ±1.24 45 .59 ±0.52 61 .86 ±0.91 90 .61 ±1.43 0.23 ±0.01 0.50 11 .91 ±1.89 34 .36 ±0.60 46 .85 ±0.52 61 .86 ±0.60 93 .13 ±1.50 0.23 ±0.01 0.75 11 .80 ±1.39 32 .42 ±0.52 45 .59 ±0.86 61 .86 ±1.57 89 .81 ±1.70 0.23 ±0.01 1.00 12 .03 ±0.60 32 .99 ±0.60 44 .79 ±0.99 62 .77 ±2.07 89 .81 ±1.43 0.23 ±0.00
+> Scene-to-text
+> Fixed GSC 7.56 27 .84 40 .55 55 .33 75 .95 0.18 0.00 7.45 ±0.40 28 .75 ±0.20 40 .21 ±0.91 55 .78 ±0.20 76 .40 ±0.99 0.18 ±0.00 0.25 7.33 ±0.40 29 .21 ±0.91 41 .24 ±0.91 55 .67 ±0.34 77 .78 ±2.07 0.18 ±0.00 0.50 6.99 ±0.20 27 .84 ±0.91 40 .09 ±0.20 56 .13 ±0.52 74 .91 ±0.91 0.18 ±0.00 0.75 6.87 ±0.60 28 .75 ±0.99 39 .18 ±0.34 55 .78 ±0.99 74 .80 ±1.55 0.18 ±0.00 1.00 7.45 ±0.52 28 .98 ±0.99 39 .75 ±0.40 57 .04 ±0.69 76 .17 ±1.10 0.18 ±0.00
+
+Table 12: 3RScan camera supervision at K = 6 . Learned rows report mean ± sample SD across three seeds. Fixed GSC is a single reference. Bold marks the highest learned Rsum3 mean in each direction.                                                                               
+
+> λR@1 R@5 R@10 R@20 Rsum3 MRR
+> Text-to-scene
+> Fixed GSC 10 .74 28 .19 40 .94 57 .05 79 .87 0.19 0.00 9.40 ±0.67 28 .19 ±2.42 40 .94 ±1.34 57 .72 ±1.16 78 .52 ±2.68 0.19 ±0.01 0.25 10 .07 ±0.67 28 .19 ±0.67 42 .06 ±0.39 57 .49 ±1.03 80 .31 ±1.03 0.20 ±0.00 0.50 10 .07 ±0.67 27 .74 ±2.05 40 .72 ±0.39 57 .49 ±1.94 78 .52 ±2.42 0.19 ±0.01 0.75 9.17 ±1.40 26 .62 ±0.77 40 .94 ±0.67 57 .94 ±1.03 76 .73 ±2.36 0.19 ±0.01 1.00 8.50 ±2.05 26 .40 ±1.03 40 .94 ±1.78 57 .05 ±0.67 75 .84 ±4.08 0.19 ±0.02
+> Scene-to-text
+> Fixed GSC 5.37 28 .86 38 .93 52 .35 73 .15 0.17 0.00 6.26 ±0.39 27 .52 ±2.42 39 .60 ±0.67 53 .24 ±0.39 73 .38 ±2.16 0.17 ±0.00 0.25 6.71 ±1.34 26 .40 ±0.77 37 .36 ±1.03 51 .45 ±1.03 70 .47 ±0.67 0.17 ±0.01 0.50 5.82 ±1.03 28 .41 ±0.39 37 .58 ±1.16 52 .80 ±1.69 71 .81 ±1.16 0.17 ±0.00 0.75 6.04 ±1.16 27 .52 ±2.01 37 .58 ±0.67 52 .80 ±1.40 71 .14 ±1.34 0.17 ±0.01 1.00 7.16 ±0.39 27 .52 ±0.67 38 .03 ±2.05 51 .68 ±1.16 72 .71 ±2.79 0.18 ±0.00
+
+18 ViCam3D A P REPRINT 
+
+Results. On ScanNet, λ = 0 .50 gives the highest mean text-to-scene Rsum3, 93.13: a gain of 6.19 over fixed GSC (95% interval [1 .58 , 11 .00] ). On 3RScan, λ = 0 .25 gives the highest mean. The scene-to-text maxima occur at λ = 0 .25 
+
+on ScanNet and λ = 0 .00 on 3RScan. Paired intervals for contrasts between learned settings include zero. The text-to-scene contrast between λ = 0 .50 and 0.25 is +2 .52 on ScanNet (95% interval [−1.65 , 6.78] ) and −1.79 
+
+on 3RScan ( [−7.79 , 4.73] ). The scene-to-text contrast between 0.25 and 0.00 is +1 .37 and −2.91 , respectively. Cross-dataset differences reflect both dataset and budget ( K = 12 versus K = 6 ). 
+
+# F The Impact of Pose Degrees of Freedom 
+
+Tables 13 and 14 report all six metrics in both directions on the 291-scene ScanNet gallery at K = 12 and the 149-scene 3RScan gallery at K = 6 . All learned policies use λ = 0 .50 , the same GSC initialization, Surfel rendering, frozen EVA, and normalized LSE with τ = 0 .03 .XYZ, XYZ+yaw, and XYZ+pitch each train for 30 epochs from three matched initializations on the same 128 fitting and 32 diagnostic scenes. All four learned settings use the same five-output head. For restricted settings, the teacher probes only enabled axes, and a common mask zeros disabled displacements during training and inference. The full policy reuses the three verified λ = 0 .50 models from Appendix E. Roll and intrinsics remain fixed, and every learned row uses the final checkpoint. Table 13: ScanNet camera pose ablation at K = 12 and λ = 0 .50 . Learned rows show mean ± sample SD over three seeds. Fixed GSC is the unrefined reference. Bold marks the highest mean Rsum3 in each direction.                                                                   
+
+> Pose update R@1 R@5 R@10 R@20 Rsum3 MRR
+> Text-to-scene
+> Fixed GSC 9.97 31 .27 45 .70 60 .82 86 .94 0.21
+> XYZ 10 .19 ±0.86 32 .99 ±0.69 46 .51 ±0.72 61 .17 ±1.03 89 .69 ±0.69 0.22 ±0.01
+> XYZ+yaw 11 .23 ±1.62 32 .42 ±0.99 46 .05 ±0.69 61 .63 ±0.20 89 .69 ±2.81 0.22 ±0.01
+> XYZ+pitch 10 .77 ±0.52 32 .19 ±1.10 47 .54 ±0.79 61 .74 ±1.43 90 .49 ±1.89 0.22 ±0.00
+> XYZ+yaw+pitch 11 .91 ±1.89 34 .36 ±0.60 46 .85 ±0.52 61 .86 ±0.60 93 .13 ±1.50 0.23 ±0.01
+> Scene-to-text
+> Fixed GSC 7.56 27 .84 40 .55 55 .33 75 .95 0.18
+> XYZ 7.33 ±0.52 28 .06 ±0.52 40 .21 ±0.69 55 .90 ±0.52 75 .60 ±1.19 0.18 ±0.00
+> XYZ+yaw 8.36 ±0.40 28 .87 ±1.57 39 .98 ±0.20 56 .93 ±0.86 77 .21 ±1.39 0.18 ±0.00
+> XYZ+pitch 6.87 ±0.60 28 .29 ±0.20 39 .06 ±0.40 56 .47 ±0.86 74 .23 ±0.69 0.17 ±0.00
+> XYZ+yaw+pitch 6.99 ±0.20 27 .84 ±0.91 40 .09 ±0.20 56 .13 ±0.52 74 .91 ±0.91 0.18 ±0.00
+
+Table 14: 3RScan camera pose ablation at K = 6 and λ = 0 .50 . Learned rows show mean ± sample SD over three seeds. Fixed GSC is the unrefined reference. Bold marks the highest mean Rsum3 in each direction.                                                                   
+
+> Pose update R@1 R@5 R@10 R@20 Rsum3 MRR
+> Text-to-scene
+> Fixed GSC 10 .74 28 .19 40 .94 57 .05 79 .87 0.19
+> XYZ 10 .29 ±1.40 27 .74 ±1.03 42 .06 ±0.39 55 .93 ±1.03 80 .09 ±2.54 0.20 ±0.01
+> XYZ+yaw 8.50 ±0.39 28 .41 ±0.77 41 .39 ±0.77 55 .70 ±1.16 78 .30 ±0.39 0.19 ±0.01
+> XYZ+pitch 9.40 ±0.67 27 .52 ±1.78 42 .06 ±1.55 54 .14 ±1.03 78 .97 ±3.70 0.19 ±0.01
+> XYZ+yaw+pitch 10 .07 ±0.67 27 .74 ±2.05 40 .72 ±0.39 57 .49 ±1.94 78 .52 ±2.42 0.19 ±0.01
+> Scene-to-text
+> Fixed GSC 5.37 28 .86 38 .93 52 .35 73 .15 0.17
+> XYZ 6.04 ±0.67 27 .74 ±1.40 38 .93 ±0.00 52 .13 ±1.69 72 .71 ±1.03 0.17 ±0.00
+> XYZ+yaw 6.49 ±0.77 28 .86 ±1.78 38 .03 ±1.69 51 .90 ±0.77 73 .38 ±2.05 0.17 ±0.00
+> XYZ+pitch 5.59 ±0.77 27 .74 ±1.03 37 .81 ±0.77 51 .68 ±1.78 71 .14 ±2.42 0.17 ±0.01
+> XYZ+yaw+pitch 5.82 ±1.03 28 .41 ±0.39 37 .58 ±1.16 52 .80 ±1.69 71 .81 ±1.16 0.17 ±0.00
+
+Results. The full policy gives the highest text-to-scene Rsum3 mean on ScanNet (93.13), while XYZ gives the highest mean on 3RScan (80.09). Adding yaw to XYZ changes Rsum3 by 0.00 and −1.79 points, respectively; adding pitch changes it by +0 .80 and −1.12 . With the other angle enabled, the yaw increments are +2 .63 and −0.45 , and the pitch increments are +3 .44 and +0 .22 .19 ViCam3D A P REPRINT 
+
+For scene-to-text, XYZ+yaw gives the highest means on ScanNet (77.21) and 3RScan (73.38). Adding pitch to this policy changes Rsum3 by −2.29 and −1.57 points. The paired 95% intervals for the angular increments and the yaw–pitch interaction include zero in both directions. 
+
+# G The Impact of Geometric Acceptance 
+
+We compare fixed GSC, validity-only acceptance, and the full gain-based rule at λ = 0 .50 . The study uses the complete 291-scene ScanNet gallery at K = 12 and 149-scene 3RScan gallery at K = 6 . Both learned conditions replay identical proposals from the same three five-dimensional checkpoints. Rendering, frozen EVA encoding, and normalized LSE with τ = 0 .03 are shared. Validity-only acceptance requires a geometrically valid position and a first-hit fraction of at least 0.10. The full rule also requires an increase greater than 10 −12 in J0.50 , processing proposals in GSC slot order and accounting for previously accepted updates. Rejected slots retain their initial poses. Fixed GSC renders the initial camera set directly. Table 15: ScanNet inference-time acceptance ablation at K = 12 and λ = 0 .50 . Learned rows report mean ± sample SD across three matched seeds. Bold marks the highest Rsum3 mean in each direction.                                           
+
+> Acceptance rule R@1 R@5 R@10 R@20 Rsum3 MRR
+> Text-to-scene
+> Fixed GSC 9.97 31 .27 45 .70 60 .82 86 .94 0.21
+> Validity only 11 .34 ±1.79 33 .79 ±1.39 45 .70 ±1.03 62 .31 ±0.52 90 .84 ±2.62 0.23 ±0.01
+> Full rule 11 .91 ±1.89 34 .36 ±0.60 46 .85 ±0.52 61 .86 ±0.60 93 .13 ±1.50 0.23 ±0.01
+> Scene-to-text
+> Fixed GSC 7.56 27 .84 40 .55 55 .33 75 .95 0.18
+> Validity only 7.33 ±0.20 27 .72 ±0.20 39 .75 ±0.20 56 .24 ±0.72 74 .80 ±0.40 0.18 ±0.00
+> Full rule 6.99 ±0.20 27 .84 ±0.91 40 .09 ±0.20 56 .13 ±0.52 74 .91 ±0.91 0.18 ±0.00
+
+Table 16: 3RScan inference-time acceptance ablation at K = 6 and λ = 0 .50 . Learned rows report mean ± sample SD across three matched seeds. Bold marks the highest Rsum3 mean in each direction.                                           
+
+> Acceptance rule R@1 R@5 R@10 R@20 Rsum3 MRR
+> Text-to-scene
+> Fixed GSC 10 .74 28 .19 40 .94 57 .05 79 .87 0.19
+> Validity only 10 .07 ±1.34 27 .29 ±3.17 42 .28 ±2.01 57 .49 ±0.77 79 .64 ±2.71 0.19 ±0.01
+> Full rule 10 .07 ±0.67 27 .74 ±2.05 40 .72 ±0.39 57 .49 ±1.94 78 .52 ±2.42 0.19 ±0.01
+> Scene-to-text
+> Fixed GSC 5.37 28 .86 38 .93 52 .35 73 .15 0.17
+> Validity only 6.04 ±0.67 27 .96 ±0.77 37 .36 ±1.03 53 .47 ±1.03 71 .36 ±1.03 0.17 ±0.00
+> Full rule 5.82 ±1.03 28 .41 ±0.39 37 .58 ±1.16 52 .80 ±1.69 71 .81 ±1.16 0.17 ±0.00
+
+Geometric and retrieval effects. The gain check reduces acceptance from 93.74% to 76.20% on ScanNet and from 92.65% to 75.02% on 3RScan. It increases the mean final geometric gain on both datasets (Table 17). Relative to validity only, text-to-scene Rsum3 changes by +2 .29 and −1.12 points, while scene-to-text changes by +0 .11 and 
+
++0 .45 . All four paired 95% intervals include zero. 20 ViCam3D A P REPRINT 
+
+Table 17: Geometric diagnostics and retrieval effects of the gain check. Geometric rows give mean ± sample SD over three seeds. Objective gains are shown as 100∆ J0.50 to retain useful precision with two decimals. Retrieval changes compare the full rule with validity-only acceptance.                  
+
+> Measure ScanNet ( K= 12 )3RScan ( K= 6 )
+> Acceptance rate (%)
+> Validity only 93 .74 ±0.27 92 .65 ±0.93
+> Full rule 76 .20 ±0.60 75 .02 ±1.92
+> Mean final 100∆ J0.50
+> Validity only 1.75 ±0.03 1.76 ±0.09
+> Full rule 1.90 ±0.03 1.96 ±0.08
+> Rsum3 change (points)
+> Text-to-scene +2 .29 −1.12
+> Scene-to-text +0 .11 +0 .45
+
+# H The Impact of Observation Budget 
+
+We compare K ∈ { 6, 12 , 18 , 24 , 30 } using the complete validation galleries. Coverage follows one nested greedy sequence across budgets. Budgets up to 18 contain distinct cameras, while 13 scenes use the shared padding rule at 30 slots. The validation sweep informed the 12/6 budgets used for the initialization and camera-policy ablations. The main fused comparison uses 12 views on both datasets. Table 18: Observation budget, retrieval, and preparation cost. Visual Rsum3 averages both datasets equally. Preparation is mean seconds per scene, measured at all five budgets on the same 12 scenes. Storage is the unique descriptor payload across the complete galleries.                    
+
+> KVICAM -I NDEX (Rsum3) Preparation (s) Storage (MiB) 681.00 12.08 10.31 12 81.39 12.42 20.62 18 81.38 13.93 30.94 24 78.00 14.29 41.20 30 78.07 14.61 51.21
+
+Table 18 shows that adding views does not monotonically improve the visual index. Preparation rises from 12.08 to 14.61 seconds per scene across the five budgets; shared geometry and attribute processing account for much of the cost. Mean visual gallery scoring takes 0.92, 2.00, 2.80, 3.75, and 4.65 milliseconds. The corresponding single-query stage sums for the four RoMa/IDeal Source configurations are 77.87, 78.95, 79.74, 80.70, and 81.72 milliseconds, including both text encoders. The detailed tables below report both retrieval directions and stage costs. Timing uses RTX 3090 hardware, two pinned CPU cores, and separate geometry, image-encoding, and online phases. The online timing comparison fixes 
+
+γ = 0 .50 and batch-one text encoding across budgets; the main accuracy protocol uses γ = 0 .75 . Preparation includes decoding, attributes, cameras, visibility, selection, rendering, encoding, and output writes, while its scope omits model initialization, upstream reconstruction, base-index construction, and audits beyond decoding. 
+
+H.1 Complete Per-Dataset Observation Budgets 
+
+The following tables give every saved standalone Coverage result for K ∈ { 6, 12 , 18 , 24 , 30 }, with complete 291/149-scene galleries. Recall and Rsum3 use percentage points; MRR uses a 0–1 scale. Rsum3 is calculated from unrounded R@1, R@5 and R@10. The camera-policy ablations use ScanNet K = 12 and 3RScan K = 6 , selected on these validation results; the main fusion comparison uses K = 12 on both datasets. 21 ViCam3D A P REPRINT 
+
+Table 19: Text-to-scene retrieval: complete Coverage budget results.                                                                              
+
+> Dataset KR@1 R@5 R@10 R@20 Rsum3 MRR ScanNet 69.28 29.55 43.30 59.11 82.13 0.19 ScanNet 12 9.97 31.27 45.70 60.82 86.94 0.21 ScanNet 18 9.62 30.93 45.70 61.17 86.25 0.20 ScanNet 24 8.59 30.58 45.02 60.48 84.19 0.20 ScanNet 30 9.28 32.99 48.11 63.23 90.38 0.21 3RScan 610.74 28.19 40.94 57.05 79.87 0.19 3RScan 12 10.07 26.85 38.93 56.38 75.84 0.20 3RScan 18 7.38 27.52 41.61 53.02 76.51 0.18 3RScan 24 8.72 26.17 36.91 53.69 71.81 0.18 3RScan 30 8.05 24.16 33.56 52.35 65.77 0.18
+
+Table 20: Scene-to-text retrieval: complete Coverage budget results.                                                                              
+
+> Dataset KR@1 R@5 R@10 R@20 Rsum3 MRR ScanNet 67.56 26.12 40.21 56.36 73.88 0.18 ScanNet 12 7.56 27.84 40.55 55.33 75.95 0.18 ScanNet 18 6.19 24.40 39.18 52.23 69.76 0.17 ScanNet 24 6.19 25.43 37.46 51.20 69.07 0.17 ScanNet 30 6.19 23.71 37.46 53.26 67.35 0.17 3RScan 65.37 28.86 38.93 52.35 73.15 0.17 3RScan 12 5.37 25.50 38.93 51.01 69.80 0.16 3RScan 18 4.70 25.50 34.23 48.32 64.43 0.15 3RScan 24 4.70 22.82 30.87 46.98 58.39 0.15 3RScan 30 4.70 22.82 31.54 48.32 59.06 0.15
+
+H.2 Measured Cost by View Budget 
+
+All five budgets were measured together on the same twelve primary scenes (six point-count quantiles per dataset), with two separate warmup and two padding-control scenes. Geometry and encoding use separate processes. Each budget renders and encodes its physical observations; shared decoding, attributes, cameras and visibility are charged once to each budget.                                           
+
+> KRaw + attr. Camera Vis. Select Render EVA Total 67.92 0.48 2.16 0.01 0.16 1.11 12.08 12 7.92 0.48 2.16 0.01 0.29 1.12 12.42 18 7.92 0.48 2.16 0.01 0.40 2.32 13.93 24 7.92 0.48 2.16 0.02 0.54 2.26 14.29 30 7.92 0.48 2.16 0.02 0.69 2.25 14.61
+
+Times are mean seconds per scene with equal dataset weight. Total also includes PNG and feature writes. EVA uses native mixed FP16 with 16-image padded batches. Smaller banks occupy one batch; 18/24/30 physical images occupy two. Unique descriptor payloads are 10.31, 20.62, 30.94, 41.20, 51.21 MiB across both full galleries for 6/12/18/24/30 slots; repeats contribute separately to pooling. Online measurements cover every query in the complete 291/149-scene galleries and all four RoMa/IDeal Source text-tower configurations. Each request encodes the query once with each text encoder and reuses the two embeddings across five paired budget evaluations. The table reports means of configuration-level quantiles in milliseconds; Visual denotes scoring against the cached visual gallery. 22 ViCam3D A P REPRINT                                                        
+
+> Gallery KVisual P50 Visual P95 Total P50 Total P95 ScanNet 60.96 1.23 47.91 343.71 ScanNet 12 1.62 2.07 48.63 344.58 ScanNet 18 2.35 3.01 49.35 344.95 ScanNet 24 2.93 4.22 50.02 346.09 ScanNet 30 3.62 5.04 50.67 348.07 3RScan 60.59 0.76 50.70 320.65 3RScan 12 0.96 1.16 51.04 321.03 3RScan 18 1.36 1.68 51.67 331.77 3RScan 24 1.71 2.12 51.83 323.88 3RScan 30 2.06 2.61 52.28 344.46
+
+The accuracy tables use the saved batch-16 exports. The batch-one timing path differs from them by at most 3.08 × 10 −4
+
+and changes 5 top-1 predictions across 8,800 query/budget/configuration comparisons. Timing comparisons fix γ = 0 .50 
+
+across budgets. RTX 3090 device identities, sampled process occupancy and memory, two-core affinity, stage source hashes, and raw timing records are preserved. The reported timing scope omits model initialization, base-index construction, upstream reconstruction, and audits outside decoding; host and filesystem cache state follow the observed execution. 
+
+# I Vision–Language Backbone Substitution 
+
+All backbones receive the same two-round RGB views and queries for each of three matched camera seeds on the complete ScanNet (291 scenes) and 3RScan (149 scenes) validation galleries. Both datasets use K = 12 and λ = 0 .50 .The visual score pools paired cosine similarities with normalized LSE at τ = 0 .03 . Fusion uses direction-specific row standardization and γ = 0 .75 . Fused results weight the seven base families equally after averaging each family’s text configurations. We use the released EVA02-E-14-plus [24], OpenCLIP ViT-bigG/14 LAION-2B [7], and SigLIP 2 Base/16 at 224 ×
+
+224 [26] checkpoints. Each uses its paired image and text towers, native image preprocessing, and native tokenizer. The 77-token EVA and OpenCLIP windows truncate 238 ScanNet and 143 3RScan queries. The 64-token SigLIP 2 window truncates 251 and 144, respectively. Tables 21 and 22 give both retrieval directions for visual-only and fused retrieval. Table 21: Backbone substitution on ScanNet. Means over three matched camera seeds.                                                                                            
+
+> Backbone Retrieval R@1 R@5 R@10 R@20 Rsum3 MRR
+> Text-to-scene
+> EVA02-E-14-plus Visual 11.80 32.19 46.96 63.34 90.95 0.23 OpenCLIP bigG/14 Visual 7.90 24.40 37.46 53.61 69.76 0.17 SigLIP 2 Base/16 Visual 6.30 20.50 31.16 43.87 57.96 0.15 EVA02-E-14-plus Fused 11.59 33.78 48.17 66.63 93.54 0.23 OpenCLIP bigG/14 Fused 8.35 26.54 39.89 56.73 74.77 0.18 SigLIP 2 Base/16 Fused 6.82 22.09 34.47 50.56 63.38 0.16
+> Scene-to-text
+> EVA02-E-14-plus Visual 6.87 26.69 39.98 57.39 73.54 0.17 OpenCLIP bigG/14 Visual 6.07 20.96 31.62 47.88 58.65 0.14 SigLIP 2 Base/16 Visual 1.95 12.60 20.85 31.27 35.40 0.08 EVA02-E-14-plus Fused 8.76 29.10 43.63 61.09 81.48 0.20 OpenCLIP bigG/14 Fused 6.77 23.47 36.48 53.06 66.72 0.16 SigLIP 2 Base/16 Fused 4.00 15.64 24.75 37.65 44.40 0.11
+
+23 ViCam3D A P REPRINT 
+
+Table 22: Backbone substitution on 3RScan. Means over three matched camera seeds.                                                                                            
+
+> Backbone Retrieval R@1 R@5 R@10 R@20 Rsum3 MRR
+> Text-to-scene
+> EVA02-E-14-plus Visual 8.28 26.85 38.26 58.17 73.38 0.19 OpenCLIP bigG/14 Visual 3.80 18.79 33.11 46.98 55.70 0.13 SigLIP 2 Base/16 Visual 5.37 17.45 30.65 43.40 53.47 0.13 EVA02-E-14-plus Fused 8.61 28.28 42.31 59.64 79.21 0.19 OpenCLIP bigG/14 Fused 5.93 22.13 35.01 50.56 63.07 0.15 SigLIP 2 Base/16 Fused 6.39 21.38 33.62 46.31 61.39 0.15
+> Scene-to-text
+> EVA02-E-14-plus Visual 6.49 27.07 36.02 50.56 69.57 0.17 OpenCLIP bigG/14 Visual 4.70 21.92 31.32 46.76 57.94 0.14 SigLIP 2 Base/16 Visual 3.80 11.63 18.12 28.86 33.56 0.09 EVA02-E-14-plus Fused 7.65 26.93 38.99 55.26 73.57 0.18 OpenCLIP bigG/14 Fused 6.06 22.20 35.03 52.86 63.28 0.16 SigLIP 2 Base/16 Fused 3.99 14.03 21.20 36.00 39.23 0.11
+
+# J Training of Base Retrievers 
+
+Ten models are trained jointly on ScanNet and 3RScan with one fixed seed and the original model and optimizer settings. Checkpoint selection maximizes equal-dataset validation text-to-scene Rsum3, with earliest-epoch tie breaking. Each selected checkpoint supplies full-gallery scores in both directions. Table 23 reports the completed schedules; Table 24 gives the early-stopping and optimization settings. Table 23: Completed fresh fits and validation-selected epochs. BASE family Text encoder Completed epochs Selected epoch RoMa BERT 30 18 RoMa BiGRU 300 40 IDeal Source BERT 15 14 IDeal Source BiGRU 15 13 ESA BERT 13 3ESA BiGRU 40 30 CRCL BERT 30 29 CRCL BiGRU 300 30 VSE ∞ BERT 30 29 VSE ∞ BiGRU 15 5The frozen training plan fixes the initial learning rate to 3 × 10 −4 for all ten fits. Table 24 lists the native batch, learning-rate update interval, early-stop patience and epoch ceiling. Patience zero disables early stopping. CRCL’s four stages use BERT epochs 4/4/4/18 and BiGRU epochs 40/40/40/180. BiGRU vocabulary fitting uses only joint-training queries, native lower-case NLTK tokenization and occurrence threshold 4, preserving the native special tokens. Table 24: Base-retriever training settings. LR-update intervals and epoch limits are in epochs.                                
+
+> BASE family Batch LR update Patience BERT ceiling BiGRU ceiling RoMa 814 030 300 IDeal Source 510 015 15 ESA 814 10 30 300 CRCL 814 030 300 VSE ∞814 10 30 300
+
+The shared frozen DGCNN uses the published 1,024-point, k20 checkpoint, with 200 local patches of 1,024 nearest neighbors per scene. Patch coordinates use native unit-sphere normalization. Descriptor sampling uses a fixed dataset/scan-ID-seeded generator. Query construction resets a fixed pseudorandom generator for every dataset/split processor, follows official split order, and preserves annotation-row order before sampling. The retrievers apply their 24 ViCam3D A P REPRINT 
+
+native normalization to raw patch-center positions. The full ScanNet and 3RScan banks retain the sampled vertex IDs and scene orders. The reconstructed descriptor bank has independent hashes; its byte identity with the original RoMa descriptor bank was not established. CLIP2CLIP uses frozen OpenAI CLIP ViT-B/32 and its original scene-scoring rule on fixed GSC Surfel images. It receives no training on target retrieval labels. CrossOver uses the released same-split checkpoint, including its auxiliary RGB/CAD training exposure. All methods share query and candidate identities while retaining these training histories. 
+
+# K Point Geometry, Rendering, and Repeated Slots 
+
+Camera generation uses reconstructed XYZ in metric, Z-up coordinates, estimated horizontal support, and observed-point clearance. Occupancy is computed at resolution hocc ; Eq. 16 defines first-hit visibility and coverage cells. The first-hit ray parameter supplies camera-Z depth. Surfel rendering uses reconstructed RGB and estimated normals, with 30 neighbors for normal estimation and orientation. For each point, local spacing di is the median distance to six distinct neighboring points, in meters. With scene spacing dscene = median i di, the metric Surfel radius is 
+
+ri = clip(1 .50 di, 0.50 dscene , 3dscene ). Coincident input points retain the spacing of their unique coordinate. The 3RScan color decoder uses the release’s triangle/material/texture association to obtain vertex RGB. Two input-compatibility cases are handled before retrieval scoring. An indexed-UV decoder assigns colors to 77 vertices outside all triangle faces in 37 scenes after checking equal vertex/UV counts and identical vertex/UV face indices under one textured material. For one scene whose floor support spans neighboring height bins, a symmetric support band with half-width hb supplies 96 cells and two camera positions, satisfying the 80-cell requirement. The geometry bank covers all 157 official 3RScan validation scans; retrieval uses the 149 scans with paired referrals. The main comparison uses 12 slots per scene, and the selector-only and camera-policy comparisons use 12 ScanNet or 6 3RScan slots. The observation-budget ablation evaluates 6, 12, 18, 24, and 30 slots; when a requested budget exceeds the eligible-camera count, a fixed scene-specific padding sequence supplies repeated identities that count individually in normalized LSE. Coverage and Random use sequence prefixes, while Uniform recomputes its evenly spaced eligible indices at each K. All 6/12-view initial sets contain unique camera identities. Random uses five fixed seeds. EVA uses native 224-pixel preprocessing, 1,024-dimensional unit image/text features, a 77-token context, and batch-16 mixed-FP16 encoding. Text scoring places the unused visual tower on CPU; the encoder parameters and all 440 text vectors match the reference hashes under this placement. Each branch receives the complete query string and applies its native tokenizer and context limit. 
+
+K.1 Camera and Visibility Parameters 
+
+Equations 11–14 map each reconstructed point cloud to its ordered candidate cameras. They compute the floor from local horizontal support, filter grid centers by support and clearance, apply deterministic farthest-point selection, and pair the retained centers with the fixed orientation set. Rendering uses 640 × 480 images with focal lengths 420 and principal point (320 , 240) .Equation 16 computes first-hit observations on the 160 × 120 ray grid, applies the eligibility threshold, and maps hit-cell centers to coverage cells. Camera order is position, increasing azimuth, and the pitch order in Eq. 14. Greedy ties use that order. Algorithm 1 gives the full initialization procedure. 
+
+# L Implementation and Measurement Conventions 
+
+L.1 Coordinate and Rasterization Conventions Input and camera coordinates. ScanNet supplies reconstructed PLY vertex XYZ/RGB; 3RScan supplies recon-structed OBJ vertices with material and texture colors. The readers preserve vertex order and coincident vertices, without alignment, axis permutation, centering, or unit conversion. The protocol treats the supplied coordinates as metric and Z-up and does not estimate gravity. Coordinates are read as float32 and promoted to float64 for geometry. For camera center e, yaw ψ, and pitch θ, define 
+
+fv = (cos ψ cos θ, sin ψ cos θ, sin θ)⊤, rv = fv × (0 , 0, 1) ⊤
+
+∥fv × (0 , 0, 1) ⊤∥ , dv = fv × rv .
+
+25 ViCam3D A P REPRINT 
+
+The camera-to-world rotation is Rv = [ rv dv fv ], so xworld = Rv xcamera + e, with e = tv in the main paper’s pose notation. Camera axes are right, down, forward. Zero azimuth faces world +X, positive azimuth turns toward +Y , and positive pitch points upward. These formulas fix roll. 
+
+Floor and admissible camera centers. Let Cs contain the mean reconstructed point in each hf -voxel. A 20-neighbor PCA at ci ∈ C s gives eigenvalues λi, 1 ≤ λi, 2 ≤ λi, 3 and the normal ni associated with λi, 1. The fixed metric constants are (hf , h b, g, h cam , r sup , c min , d min ) = (0 .05 , 0.05 , 0.50 , 1.30 , 0.30 , 0.20 , 0.75) m ,
+
+(hocc , h cov , z near ) = (0 .05 , 0.10 , 0.05) m , ρmin = 0 .10 . (10) The horizontal candidates and the scene-specific floor estimate are 
+
+Hs =
+
+{
+
+ci : |ni,z | ≥ 0.95 , λi, 1
+
+max( ∑3 
+
+> j=1
+
+λi,j , 10 −15 ) ≤ 0.05 , c i,z ≤ median c∈C s cz
+
+}
+
+,Nb = ∑
+
+> c∈H s
+
+1[⌊cz /h b⌋ = b] ,b⋆s = min 
+
+{
+
+b : Nb ≥ max 
+
+(
+
+80 , 0.20 max  
+
+> b′
+
+Nb′
+
+)} 
+
+,̂
+
+z s = median {cz : c ∈ H s, ⌊cz /h b⌋ = b⋆s } .
+
+(11) With Ss = {c ∈ H s : |cz −̂z s| ≤ hb}, the grid and admissible centers are 
+
+xi = xmin + ( i + 12 )g, yj = ymin + ( j + 12 )g, 
+
+Is = {i ∈ Z≥0 : xi < x max }, Js = {j ∈ Z≥0 : yj < y max },
+
+Gs = {(xi, y j ,̂z s + hcam ) : i ∈ I s, j ∈ J s},
+
+Es =
+
+{
+
+e ∈ G s : ∑
+
+> c∈S s
+
+1[∥cxy − exy ∥2 ≤ rsup ] ≥ 6, min 
+
+> (x,a )∈Ps
+
+∥x − e∥2 ≥ cmin 
+
+}
+
+.
+
+(12) Let ¯es,xy = |E s|−1 ∑ 
+
+> e∈E s
+
+exy . The ordered farthest-point sequence is 
+
+e1 = arg min 
+
+> e∈E s
+
+∥exy − ¯es,xy ∥2,eℓ = arg max  
+
+> e∈E s\{ e1,...,e ℓ−1}
+
+min  
+
+> k<ℓ
+
+∥exy − ek,xy ∥2, ℓ > 1. (13) We retain e1 and then retain eℓ only while its maximized minimum distance is at least dmin , stopping after at most six centers. Denote this ordered retained set by ˜Es. Grid order breaks exact ties. 
+
+Candidate orientations. The orientation and candidate-pose sets are 
+
+A =
+
+{ 2πj 
+
+8 : j = 0 , . . . , 7
+
+}
+
+, B =
+
+{
+
+− π
+
+6 , − arctan(0 .15) , π
+
+12 
+
+}
+
+, Pcand  
+
+> s
+
+= ˜Es × A × B . (14) In degrees, the orientation set comprises eight azimuths at 45 ◦ intervals and pitches of −30 ◦, approximately −8.53 ◦,and 15 ◦. Candidate order is retained position, increasing azimuth, then the displayed pitch order. 
+
+Metric and angular pose updates. For ̂ a ∈ [−1, 1] 5, define 
+
+bt = (0 .25 , 0.25 , 0.125) m , br = ( π/ 18 , π/ 18) ,
+
+∆e = bt ⊙̂ a1:3 , (∆ ψ, ∆θ) = br ⊙̂ a4:5 ,
+
+˜e = e + ∆ e, ˜θ = clip( θ + ∆ θ, −4π/ 9, 4π/ 9) ,
+
+˜δ = ( ˜e − e(0) , wrap π (ψ + ∆ ψ − ψ(0) ), ˜θ − θ(0) ),
+
+δ⋆ = clip( ˜δ, −(bt, br ), (bt, br )) .
+
+(15) Here (e, ψ, θ ) is the current pose, superscript (0) denotes its initial GSC pose, wrap π returns the signed circular difference, and clip acts componentwise. The final proposal reconstructs XYZ/yaw/pitch from the initial pose and δ⋆.The yaw and pitch bounds are each 10 ◦, and the valid pitch interval is [−80 ◦, 80 ◦]. Roll and intrinsics remain fixed; restricted pose ablations set their disabled components to zero. 26 ViCam3D A P REPRINT 
+
+Grids, rays, and depth. Point cells use componentwise ⌊x/h ⌋, including negative coordinates, with the world origin as grid origin. Occupancy and coverage use the distinct fixed resolutions in Eq. 10. Visibility uses integer pixel centers on the 160 × 120 grid, without a half-pixel offset. The visibility intrinsics are Avis  
+
+> v
+
+= diag(1 /4, 1/4, 1) Av , with focal lengths 105 and principal point (80 , 60) . For pixel (u, w ), let a = ( Avis  
+
+> v
+
+)−1(u, w, 1) ⊤; the ray is e + tR v a without normalization. Since az = 1 , t measures camera-Z depth. Digital differential analyzer (DDA) traversal starts at the later of entry into the occupied-grid axis-aligned bounding box and znear , and terminates at the box exit. For the ray set 
+
+Rv , let qv (ξ) be the center of the first occupied cell hit by ray ξ, or ∅ when the ray has no hit. Eligibility and the visible coverage set are 
+
+ρ(v) = 1
+
+|R v |
+
+∑
+
+> ξ∈R v
+
+1[qv (ξ)̸ = ∅], Ps = {v ∈ P cand  
+
+> s
+
+: ρ(v) ≥ ρmin },Cs,v =
+
+{⌊ qv (ξ)
+
+hcov 
+
+⌋
+
+: ξ ∈ R v , q v (ξ)̸ = ∅
+
+}
+
+.
+
+(16) The eligible pose pool Ps is the set used in the main paper’s coverage objective and Algorithm 1; Es contains admissible position centers. The near plane sets the lower traversal bound. Boundary entry uses nextafter in the ray direction; simultaneous crossings advance all axes within 10 −12 max(1 , |tnext |). The first occupied cell is a hit. 
+
+Selection and error handling. Greedy ties use the first eligible candidate index. Selection continues to the unique-view budget even at zero marginal gain. For 0 < M < K eligible cameras, all M distinct cameras are retained and a shared sequence samples K − M eligible indices uniformly with replacement. Its NumPy generator is derived deterministically from a fixed namespace, the scene ID, and the padding purpose. The same scene-specific sequence is shared by all policies. An empty pool, invalid XYZ, or absent supported/admitted camera position raises an error. The floor compatibility branch catches only the insufficient-supported-peak error: it counts the existing ±hb band around occupied-bin lower edges, selects the lowest qualifying band, and rechecks support about its median. The count threshold remains max(80 , 0.20 nmax ), with nmax now the largest band count. 
+
+Colors and Surfel rendering. For a 3RScan texture of size W ×H, UV maps to round(( u(W −1)) mod W ) mod W
+
+and round(((1 − v)( H − 1)) mod H) mod H, using NumPy rounding. Pillow decodes RGB; each original vertex receives the rounded mean of its incident-corner colors, without area weighting. Untextured materials use declared diffuse RGB. Unreferenced vertices use indexed UV only after checking one used textured material, equal vertex/UV counts, and equal face vertex/UV indices. Otherwise decoding fails. Source hashes are checked before and after decoding; mesh faces serve color extraction only. Open3D uses 30-neighbor normal estimation with fast_normal_computation=False , then orient_normals_c onsistent_tangent_plane(k=30) , with a fixed seed and unit normalization. Integer-pixel rays intersect circular tangent discs with the previously specified radii. Conservative near-clipped projected bounds preserve discs whose centers are outside the image or near plane. Rendering retains both surface orientations, without back-face or cosine culling. Intersections require camera-Z at least znear and squared radial distance at most r2 
+
+> i
+
++ 10 −12 ; ray/normal dot products below 10 −14 in absolute value are skipped. Minimum depth wins; exact ties use the lowest original vertex index. Its RGB is copied without lighting, alpha blending, or radiometric linearization. Uncovered pixels are 
+
+(230 , 230 , 230) with zero depth. Geometry/depth comparisons use float64; outputs use uint8 RGB and float32 depth. CUDA separates minimum-depth and minimum-index reductions, without fast math. 
+
+L.2 Timing Sampling and Scope Offline measurement. Scenes are sorted by raw vertex count, then qualified ID. The six primary samples per dataset occupy zero-based indices ⌊(2 i + 1) N/ 12 ⌋, i = 0 , . . . , 5. One other scene per dataset warms all five budgets before the primary scenes; another checks padding. The 60 primary rows exclude warmups and padding controls and contain one measurement per scene/budget. Decoding, attributes, cameras, and visibility run once per scene and are charged once to each budget’s stage sum. Each budget separately measures selection, rendering, PNG writing, encoding, and feature writing. Geometry and encoding are separate phases. Both phases use the fixed 6 → 12 → 18 → 24 → 30 order. EVA uses mixed FP16 batches of 16; final batches repeat the last image and discard padded outputs. 
+
+Online measurement. Each base configuration/dataset warms the first eight saved queries through all budgets, then measures all 291/149 queries once in a fixed pseudorandom permutation. Warmup queries also appear in that measured pass. The two text embeddings and base scores are shared across paired budgets; budget order cycles through rotations of (6 , 12 , 18 , 24 , 30) . Each measured request produces five paired rows, totaling 8,800 query/budget comparisons. Galleries reside on CPU. Total latency sums text, exhaustive scoring, normalization/fusion, and sorting stages, excluding 27 ViCam3D A P REPRINT 
+
+model loading, index construction, and numerical audits. Timed fusion fixes γ = 0 .50 and τ = 0 .03 as measurement conditions. The main accuracy table uses γ = 0 .75 .
+
+Synchronization and measurement scope. Timers use monotonic perf_counter_ns ; visibility, rendering, image encoding, and online text blocks synchronize CUDA before stopping. Outputs return to the host inside those blocks. Decoder integrity reads are included in decoding time; separate image-integrity reads precede encoding. Save-operation timing omits per-file fsync , and filesystem cache state follows the observed execution. Reported latencies therefore cover buffered writes under that cache state. The run uses two pinned CPU cores, one OpenBLAS thread from process startup, and two Torch threads. Measurements use allocated RTX 3090 devices under observed host load, fixed offline order, and one trial per item; scene/query quantiles describe this execution rather than repeated-run variance. 
+
+# M Provenance and Reproduction 
+
+The score records contain dataset-qualified query and scene IDs, the physical-source grouping, raw text hashes, and full-gallery score matrices. Image records identify the candidate cameras, retained slot sequence, repeated poses, encoder version, and normalized-LSE temperature. Checkpoint receipts bind the native model settings and exported scores. Each completed study has input and code hashes and a separate full-sort replay. Independent replay verifies camera decisions, full-gallery rankings, summary metrics, and paired intervals before table export. Fixed-GSC controls reproduce their reference features, scores, and ranks. Table 25 records model identities and software versions from the execution environments. The reproducibility records bind input identities, training settings, selected checkpoints, camera banks, and raw score matrices to content hashes. OpenAI Codex helped edit or refine author-produced material for manuscript writing, related work and citations, code implementation, and experimental design, execution, and result analysis. Table 25: Model identities and software versions. Hashes are 16-character SHA256 prefixes; the reproducibility records retain complete hashes.       
+
+> Component Version or source identity EVA-CLIP EVA02-E-14-plus, LAION2B, model SHA256 prefix 1e215717b06f1cb6. CLIP2CLIP CLIP ViT-B/32, checkpoint SHA256 prefix 40d365715913c9da. CrossOver Official ScanNet+3RScan weights, SHA256 prefix 125fed5ca995af0c. Frozen point backbone DGCNN checkpoint SHA256 prefix f366f60ca9dacf42. Base feature/fitting environment Python 3.9.0, PyTorch 2.7.0+cu118, NumPy 1.26.4, Transformers 4.57.6, Open3D 0.19.0. Native CrossOver point environment Python 3.10.20, PyTorch 2.7.0+cu118, NumPy 1.26.4, Open3D 0.19.0.
+
+28

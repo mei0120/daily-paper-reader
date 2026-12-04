@@ -1,0 +1,575 @@
+{
+  "mode": "standard",
+  "generated_at": "2026-12-04T03:18:07.797659+00:00",
+  "stats": {
+    "mode": "standard",
+    "tag_count": 2,
+    "deep_divecandidates": 2,
+    "deep_cap": 7,
+    "deep_selected": 2,
+    "quick_candidates": 19,
+    "quick_skim_target": 12,
+    "quick_selected": 12
+  },
+  "deep_dive": [
+    {
+      "id": "2612.01170v1",
+      "source": "arxiv",
+      "title": "USGLoc: Uncertainty-Aware Visual Localization via 3D Evidential Semantic Gaussian Splatting",
+      "abstract": "Visual localization should estimate both camera pose and its uncertainty to enable principled fusion in Bayesian state estimators. Recent semantic 3D Gaussian Splatting (3DGS) localizers achieve high accuracy but return only point estimates, while uncertainty-aware mapping approaches quantify map reliability without performing localization. We present USGLoc, an evidential visual localizer that propagates map uncertainty throughout the localization pipeline and into the final pose estimate. USGLoc represents the environment with an evidential semantic Gaussian map, where each Gaussian stores a Dempster--Shafer belief over open-vocabulary semantics together with an explicit vacuity mass encoding epistemic uncertainty. Query observations are embedded in the same evidential space. Vacuity guides 2D--3D semantic matching, transforming retrieval ambiguity into multiple pose hypotheses, and further regulates correspondence selection and rendering residuals during pose refinement. A tempered Laplace approximation estimates the covariance of each refined hypothesis, producing a Gaussian-mixture posterior on $\\mathrm{SE}(3)$ that is reduced to a single Gaussian for downstream filtering. Without an external pose prior, USGLoc achieves average localization errors of 0.83cm/0.26$^\\circ$ on 7Scenes and 0.62cm/0.26$^\\circ$ on 12Scenes. On the most confident queries in 7Scenes, USGLoc attains 0.30cm positional error, outperforming a strong scene-coordinate baseline ranked by PnP covariance (0.46cm). These results demonstrate that leveraging semantic map uncertainty improves both localization accuracy and pose uncertainty estimation.",
+      "authors": [
+        "Thanh Nguyen Canh",
+        "Xiem HoangVan",
+        "Nak Young Chong"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.RO"
+      ],
+      "published": "2026-12-01T07:27:09+00:00",
+      "link": "https://arxiv.org/pdf/2612.01170v1",
+      "tags": [
+        "keyword:ovd-fusion"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "evidential semantic Gaussian map storing open-vocabulary semantics aligned with radiance fields",
+      "llm_evidence_cn": "在辐射场高斯中存储开放词汇语义并与视觉语言嵌入对齐",
+      "llm_evidence": "在辐射场高斯中存储开放词汇语义并与视觉语言嵌入对齐",
+      "canonical_evidence": "在辐射场高斯中存储开放词汇语义并与视觉语言嵌入对齐",
+      "llm_tldr_en": "USGLoc represents scenes with an evidential semantic 3D Gaussian map storing open-vocabulary beliefs and propagates map uncertainty into the final camera pose, delivering both pose and uncertainty for Bayesian fusion.",
+      "llm_tldr_cn": "针对语义三维高斯定位器只输出位姿点估计、而建图方法虽能量化地图可靠性却不做定位的问题，作者提出USGLoc，用证据语义高斯地图表示环境，每个高斯存储开放词汇语义的Dempster-Shafer信念与显式空泛质量，并把地图不确定性沿定位流程传播到最终位姿。实验表明该方法在保持定位精度的同时给出可用的不确定性估计，便于在贝叶斯状态估计中进行合理融合，为开放词汇语义建图与可信定位提供了统一方案。",
+      "llm_tldr": "针对语义三维高斯定位器只输出位姿点估计、而建图方法虽能量化地图可靠性却不做定位的问题，作者提出USGLoc，用证据语义高斯地图表示环境，每个高斯存储开放词汇语义的Dempster-Shafer信念与显式空泛质量，并把地图不确定性沿定位流程传播到最终位姿。实验表明该方法在保持定位精度的同时给出可用的不确定性估计，便于在贝叶斯状态估计中进行合理融合，为开放词汇语义建图与可信定位提供了统一方案。",
+      "llm_tags": [
+        "query:ovd-fusion"
+      ],
+      "matched_query_tag": "query:ovd-fusion",
+      "matched_query_text": "open vocabulary 3D semantic fusion methods that align vision language embeddings with point clouds or radiance fields",
+      "matched_requirement_id": "req-7",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2612.03828v1",
+      "source": "arxiv",
+      "title": "EcoLGS: Economical Language Gaussian Splatting for 3D Semantic Understanding",
+      "abstract": "Language Gaussian Splatting (LGS) enables open-vocabulary interaction with 3D scenes, but assigning high-dimensional semantic features to large scene Gaussians requires substantial storage and computational costs. A straightforward solution is to compress the RGB Gaussian representation before constructing the semantic fields. However, naive subsampling degrades semantic performance, while rendering-based compression remains costly. We introduce EcoLGS, which represents the dense Gaussian Splatting as a sparse semantic field. EcoLGS has three stages: Importance Sampling, Position-Fixed RGB Refinement, and Feature Lifting. Given a controlled budget, Importance Sampling ranks the dense Gaussians by a deterministic score of their native Gaussian attributes and keeps the top M. Position-Fixed RGB Refinement then optimizes their scales, rotations, opacities, and colors with a photometric loss, so that the few retained Gaussians cover the whole scene space.~Finally, training-free multi-view lifting assigns a language feature to each Gaussian. Experiments demonstrate that EcoLGS achieves state-of-the-art 2D and 3D open-vocabulary understanding under tight Gaussian budgets, maintaining performance comparable to dense representations while requiring 10.X less budget. Beyond open-vocabulary understanding, EcoLGS enables efficient scene-level relational understanding by preserving rich semantic information with far fewer Gaussians, supporting applications such as 3D scene graph generation, GaussianVLM reasoning, and feed-forward 3DGS encoding in complex environments. Our source code will be publicly available.",
+      "authors": [
+        "Mengjiao Ma",
+        "Deheng Zhang",
+        "Xiaoye Wang",
+        "Runyi Yang",
+        "Lei Sun",
+        "Luc Van Gool",
+        "Danda Pani Paudel"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-12-02T13:34:30+00:00",
+      "link": "https://arxiv.org/pdf/2612.03828v1",
+      "tags": [
+        "keyword:ovd-fusion",
+        "query:ovd-fusion"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "language Gaussian splatting for open-vocabulary 3D semantic understanding",
+      "llm_evidence_cn": "面向开放词汇三维语义理解的语言高斯泼溅",
+      "llm_evidence": "面向开放词汇三维语义理解的语言高斯泼溅",
+      "canonical_evidence": "面向开放词汇三维语义理解的语言高斯泼溅",
+      "llm_tldr_en": "EcoLGS tackles the storage and compute cost of language Gaussian splatting for open-vocabulary 3D scenes by representing dense Gaussians as a sparse semantic field via importance sampling and feature lifting.",
+      "llm_tldr_cn": "语言高斯泼溅虽支持开放词汇三维场景理解，但为大量高斯赋予高维语义特征带来高昂存储与计算开销。作者提出EcoLGS，通过重要性采样、位置固定的RGB精化与特征提升三阶段，将稠密高斯表示为稀疏语义场。实验表明该方法在控制预算下保持了语义性能并显著降低成本，为开放词汇三维语义建图提供了高效方案。",
+      "llm_tldr": "语言高斯泼溅虽支持开放词汇三维场景理解，但为大量高斯赋予高维语义特征带来高昂存储与计算开销。作者提出EcoLGS，通过重要性采样、位置固定的RGB精化与特征提升三阶段，将稠密高斯表示为稀疏语义场。实验表明该方法在控制预算下保持了语义性能并显著降低成本，为开放词汇三维语义建图提供了高效方案。",
+      "llm_tags": [
+        "query:ovd-fusion"
+      ],
+      "matched_query_tag": "query:ovd-fusion",
+      "matched_query_text": "open-vocabulary 3D semantic mapping for scene understanding",
+      "matched_requirement_id": "req-4",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "quick_skim": [
+    {
+      "id": "2611.36276v1",
+      "source": "arxiv",
+      "title": "ReHaSP: Relocating and harvesting structural priors for unsupervised semantic segmentation of 3D point clouds",
+      "abstract": "Unsupervised 3D semantic segmentation discovers semantic classes in point cloudswithout labels. However, existing superpoint-based methods form pseudo-labels byclustering in feature space, without constraining superpoint merges, and predict each point independently at inference. To fill this gap, we present ReHaSP, a framework that injects structural priors into pseudo-label generation and prediction. At training time, spatially constrained clustering (SC) restricts merging to physically adjacent superpoints, while multi-scale spectral analysis (MS) enriches superpoint descriptors across parts, objects, and scene regions. This spatial constraint regularizes the enriched descriptors, and the enrichment makes the constraint highly effective. At inference time, structure-aware inference (SI) fuses per-point with superpoint-level predictions through a label-free, training-free agreement confidence. A mechanistic analysis indicates that training moves the residual errors away from spatially remote fusions and concentrates them at superpoint boundaries, where inference harvests them-a relocate-then-harvest pattern. Extensive experiments on three benchmarks, cross-dataset transfer, and training-free application of SI to other methods demonstrate that structural priors improve both training-time pseudo-labels and inference-time predictions. These gains hold across methods, transfer protocols, and all indoor benchmarks, where ReHaSP further outperforms published unsupervised methods. Code will be released soon.",
+      "authors": [
+        "Zhenghao Zhang",
+        "Xinjie Wang",
+        "Yifan Zhang",
+        "Wei Wang",
+        "Jun Zhang",
+        "Hanyun Wang"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-11-26T15:46:51+00:00",
+      "link": "https://arxiv.org/pdf/2611.36276v1",
+      "tags": [
+        "keyword:ovd-fusion",
+        "query:ovd-fusion"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "unsupervised semantic segmentation of 3D point clouds with structural priors",
+      "llm_evidence_cn": "引入结构先验的三维点云无监督语义分割",
+      "llm_evidence": "引入结构先验的三维点云无监督语义分割",
+      "canonical_evidence": "引入结构先验的三维点云无监督语义分割",
+      "llm_tldr_en": "ReHaSP injects structural priors into pseudo-label generation and prediction for unsupervised 3D semantic segmentation, using spatially constrained clustering and multi-scale spectral analysis of superpoints.",
+      "llm_tldr_cn": "针对无监督三维语义分割中基于超点的伪标签缺乏合并约束、推理时逐点独立预测的问题，论文提出ReHaSP框架，将结构先验注入伪标签生成与预测过程。训练时用空间约束聚类限制仅合并物理相邻超点，并用多尺度谱分析在部件、物体与场景层面丰富描述子。实验表明该先验可提升无监督点云语义分割的伪标签质量与预测一致性。",
+      "llm_tldr": "针对无监督三维语义分割中基于超点的伪标签缺乏合并约束、推理时逐点独立预测的问题，论文提出ReHaSP框架，将结构先验注入伪标签生成与预测过程。训练时用空间约束聚类限制仅合并物理相邻超点，并用多尺度谱分析在部件、物体与场景层面丰富描述子。实验表明该先验可提升无监督点云语义分割的伪标签质量与预测一致性。",
+      "llm_tags": [
+        "query:ovd-fusion"
+      ],
+      "matched_query_tag": "query:ovd-fusion",
+      "matched_query_text": "semantic segmentation of 3D point clouds and volumetric scenes",
+      "matched_requirement_id": "req-1",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2611.33835v1",
+      "source": "arxiv",
+      "title": "3D CoCa v3: Contrastive Learners with Scene Graphs for Urban Scene Understanding",
+      "abstract": "Understanding large-scale 3D urban scenes requires representations that capture both multi-scale geometric structures and complex spatial relationships. However, existing 3D vision-language methods primarily emphasize global semantic alignment or object-level representations, leaving structured relational modeling underexplored within unified contrastive and generative frameworks. In this paper, we present 3D CoCa v3, a scene-graph-enhanced contrastive and generative framework for urban 3D scene understanding. Our framework features a Pyramid Vision Encoder for multi-scale geometric representation learning and a language-model-based decoder with question-guided caption retrieval and visual cross-attention. We further introduce MSG-based relational descriptions to enrich contrastive 3D-language alignment with structured spatial relationships. To support semantic and relational supervision, we construct City3D-9.6K, a multi-view urban vision-language dataset with aligned visual-geometric observations, scene captions, and scene graphs. Extensive experiments on City-3DQA demonstrate that 3D CoCa v3 achieves 88.35% and 64.79% overall top-1 accuracy on the sentence-wise and city-wise splits, surpassing 3D CoCa v2 by 20.88 and 3.57 percentage points, respectively. Furthermore, 3D CoCa v3 achieves the best performance on GeoEval3D, demonstrating its effectiveness in urban spatial reasoning and geometric understanding. Code is available at https://github.com/AIGeeksGroup/3DCoCav3.",
+      "authors": [
+        "Nannan Zhang",
+        "Ting Huang",
+        "Zeyu Zhang",
+        "Haoyu Chen",
+        "Yanjie Zhu",
+        "Hao Tang"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-11-25T06:03:25+00:00",
+      "link": "https://arxiv.org/pdf/2611.33835v1",
+      "tags": [
+        "keyword:ovd-fusion",
+        "query:ovd-fusion"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "3D vision-language contrastive framework for urban scene understanding with multi-scale geometric encoding",
+      "llm_evidence_cn": "面向城市三维场景理解的多尺度几何编码三维视觉语言对比框架",
+      "llm_evidence": "面向城市三维场景理解的多尺度几何编码三维视觉语言对比框架",
+      "canonical_evidence": "面向城市三维场景理解的多尺度几何编码三维视觉语言对比框架",
+      "llm_tldr_en": "3D CoCa v3 tackles structured relational modeling in large-scale 3D urban scenes, combining a pyramid vision encoder with a language-model decoder for contrastive and generative vision-language understanding.",
+      "llm_tldr_cn": "现有三维视觉语言方法多侧重全局语义对齐或物体级表示，忽视了统一框架内的结构化关系建模。作者提出3D CoCa v3，采用金字塔视觉编码器学习多尺度几何表示，并结合带问题引导描述检索与视觉交叉注意力的语言模型解码器。该框架引入场景图关系建模，在城市场景理解任务上验证了对比与生成统一框架的有效性。其贡献在于将结构化空间关系纳入三维视觉语言表示，提升了大规模场景语义理解能力。",
+      "llm_tldr": "现有三维视觉语言方法多侧重全局语义对齐或物体级表示，忽视了统一框架内的结构化关系建模。作者提出3D CoCa v3，采用金字塔视觉编码器学习多尺度几何表示，并结合带问题引导描述检索与视觉交叉注意力的语言模型解码器。该框架引入场景图关系建模，在城市场景理解任务上验证了对比与生成统一框架的有效性。其贡献在于将结构化空间关系纳入三维视觉语言表示，提升了大规模场景语义理解能力。",
+      "llm_tags": [
+        "query:ovd-fusion:composite"
+      ],
+      "matched_query_tag": "query:ovd-fusion:composite",
+      "matched_query_text": "Papers central to 面向遮挡场景的开放词汇三维语义映射与多视角融合方法研究, especially work that connects or combines: semantic segmentation of 3D point clouds and volumetric scenes; fusing multi-modal features into point cloud representations; vision-language model for open-vocabulary 3D semantic fusion; open-vocabulary 3D semantic mapping for scene understanding; open-vocabulary segmentation for 3D scene mapping; multi-view semantic fusion for open-vocabulary 3D maps; open vocabulary 3D semantic fusion methods that align vision language embeddings with point clouds or radiance fields; language guided fusion of 2D vision language features into 3D scene representations for semantic understanding; cross modal feature alignment and fusion for open vocabulary 3D object detection and segmentation; open vocabulary 3D semantic mapping under occlusions with multi view fusion.",
+      "matched_requirement_id": "req-composite-ovd-fusion",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2611.38897v1",
+      "source": "arxiv",
+      "title": "TriLICT: Native LiDAR Image and Camera Fusion for Robust Semantic Segmentation",
+      "abstract": "Rapid advancements in automotive LiDAR hardware, exemplified by its custom L3 digital LiDAR chip, enable high-resolution, multi-channel native LiDAR images(e.g., range, signal, reflectivity, and near-infrared), moving beyond traditional 3D-point-to-2D-image projections. As LiDAR is an active sensing modality, these representations are largely invariant to ambient illumination, providing complementary information when camera imagery is degraded under nighttime conditions. However, how to best exploit these native LiDAR images for dense prediction and fuse them with RGB imagery, remains under-explored. Hence, we present TriLICT(Tri-LiDAR Image and Camera Transformer), a dual-stream transformer framework which employs parallel encoders to process a three-channel LiDAR image alongside a camera-based RGB input for semantic segmentation. We systematically train and evaluate independent models for different modality combinations and sensing scenarios. Experiments across daytime and nighttime conditions show that our dual-fusion model achieves substantial improvements over the conventional RGB baseline in nighttime scenarios, increasing mIoU from 52.6% to 74.0% with a ViT-Base/16 backbone while matching the baseline in daytime. To facilitate further research in multimodal perception using native multi-channel LiDAR imagery, we also contribute a publicly available annotated semantic segmentation dataset featuring synchronized RGB and multi-channel LiDAR images.",
+      "authors": [
+        "Haizhou Zhang",
+        "Ha Sier",
+        "Jiaqiang Zhang",
+        "Ali Salmasi",
+        "Xianjia Yu",
+        "Tomi Westerlund"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.RO"
+      ],
+      "published": "2026-11-28T15:14:49+00:00",
+      "link": "https://arxiv.org/pdf/2611.38897v1",
+      "tags": [
+        "keyword:ovd-fusion",
+        "query:ovd-fusion"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "fusing native LiDAR images with RGB camera features for semantic segmentation",
+      "llm_evidence_cn": "融合原生激光雷达图像与RGB相机特征进行语义分割",
+      "llm_evidence": "融合原生激光雷达图像与RGB相机特征进行语义分割",
+      "canonical_evidence": "融合原生激光雷达图像与RGB相机特征进行语义分割",
+      "llm_tldr_en": "TriLICT is a dual-stream transformer that fuses native multi-channel LiDAR images with RGB camera imagery for robust dense semantic segmentation, remaining reliable under degraded illumination.",
+      "llm_tldr_cn": "针对原生多通道激光雷达图像如何与RGB影像融合以用于稠密预测尚未充分探索的问题，论文提出TriLICT双流Transformer框架，用并行编码器分别处理原生激光雷达图像与相机图像并进行跨模态融合。由于激光雷达为主动传感，其特征在夜间等相机退化条件下仍具互补性。实验表明该融合在光照不佳时提升了语义分割鲁棒性，凸显多模态特征融合的价值。",
+      "llm_tldr": "针对原生多通道激光雷达图像如何与RGB影像融合以用于稠密预测尚未充分探索的问题，论文提出TriLICT双流Transformer框架，用并行编码器分别处理原生激光雷达图像与相机图像并进行跨模态融合。由于激光雷达为主动传感，其特征在夜间等相机退化条件下仍具互补性。实验表明该融合在光照不佳时提升了语义分割鲁棒性，凸显多模态特征融合的价值。",
+      "llm_tags": [
+        "query:ovd-fusion"
+      ],
+      "matched_query_tag": "query:ovd-fusion",
+      "matched_query_text": "fusing multi-modal features into point cloud representations",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2611.35484v1",
+      "source": "arxiv",
+      "title": "Gap2Co: Learning Residual Collaboration Demand for Temporal 3D Semantic Occupancy Prediction",
+      "abstract": "Collaborative 3D semantic occupancy prediction benefits from complementary viewpoints but faces several key limitations. Existing methods often underutilize historical ego and neighbor observations for temporal scene completion, while conventional communication criteria do not explicitly capture the remaining benefit of new evidence after temporal completion. Moreover, evidence acquisition and fusion lack unified demand guidance. To address these challenges, we propose Gap2Co, a history-conditioned, demand-driven collaborative occupancy framework. First, temporal completion integrates historical ego features and previously received neighbor evidence to recover missing scene information. Residual Demand Learning (RDL) then estimates what collaboration is still needed, supervised by regional occupancy-loss improvements from a full-information teacher. Finally, the Residual Demand-Guided Landmarks (RDG-Landmarks) module uses the predicted demand to prioritize byte-budgeted requests and organize received evidence into shared summaries and fine-grained supports. Shared-support Joint Attention (SJA) enables query-specific fusion of the organized evidence. Experiments on SemanticOPV2V demonstrate that Gap2Co achieves 45.74% mean intersection over union (mIoU) and 80.95% occupancy IoU, outperforming VQSOP by 4.56 mIoU points while averaging 54.24 KiB/frame. Extensive ablations and robustness evaluations further validate the effectiveness of the proposed framework.",
+      "authors": [
+        "Zhiguo Zhao",
+        "Peitong Wu",
+        "Siyi Yan",
+        "Xiaoxi Hu",
+        "Kun Chen",
+        "Cong Zhao",
+        "Cairong Zhao",
+        "Yuchuan Du",
+        "Yuxiong Ji"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-11-26T03:43:50+00:00",
+      "link": "https://arxiv.org/pdf/2611.35484v1",
+      "tags": [
+        "keyword:ovd-fusion",
+        "query:ovd-fusion"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "multi-view collaborative fusion for 3D semantic occupancy prediction with temporal completion",
+      "llm_evidence_cn": "面向三维语义占据预测的多视角协同融合与时序补全",
+      "llm_evidence": "面向三维语义占据预测的多视角协同融合与时序补全",
+      "canonical_evidence": "面向三维语义占据预测的多视角协同融合与时序补全",
+      "llm_tldr_en": "Gap2Co is a history-conditioned, demand-driven collaborative occupancy framework that performs temporal completion and residual demand learning to guide multi-view evidence fusion.",
+      "llm_tldr_cn": "针对协同三维语义占据预测未充分利用历史与邻居观测、且证据获取与融合缺乏统一需求引导的问题，论文提出Gap2Co历史条件、需求驱动的协同占据框架。它先做时序补全以恢复缺失场景信息，再用残差需求学习估计新证据的剩余收益以指导融合。实验表明该需求驱动策略提升了多视角协同占据预测的补全效果与融合效率。",
+      "llm_tldr": "针对协同三维语义占据预测未充分利用历史与邻居观测、且证据获取与融合缺乏统一需求引导的问题，论文提出Gap2Co历史条件、需求驱动的协同占据框架。它先做时序补全以恢复缺失场景信息，再用残差需求学习估计新证据的剩余收益以指导融合。实验表明该需求驱动策略提升了多视角协同占据预测的补全效果与融合效率。",
+      "llm_tags": [
+        "query:ovd-fusion"
+      ],
+      "matched_query_tag": "query:ovd-fusion",
+      "matched_query_text": "multi-view semantic fusion for open-vocabulary 3D maps",
+      "matched_requirement_id": "req-6",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.01495v1",
+      "source": "arxiv",
+      "title": "PhysMap: Online Gaussian Splatting Mapping of Physical Parameters for Interactive Scenes",
+      "abstract": "Online 3D maps capture the geometry of a scene and answer language queries about its objects, but they do not tell how the objects respond when pushed or pressed. Existing estimators of physical parameters work offline on one finished object at a time and from appearance alone. We present PhysMap, an online Gaussian splatting SLAM system that estimates the density, Young's modulus, and Poisson's ratio of every object from the DINOv3 features that also answer open-vocabulary queries. Each appearance estimate carries a standard deviation and is fused with a prior for the recognized object category, which keeps it reliable under blur and partial views. A value measured by interaction is treated as an observation of the map like a camera frame and propagated to similar objects by a Gaussian process that also selects the next object to measure. On Replica and ScanNet, our system reduces the density error of appearance-based methods by more than half and the stiffness error by at least 20\\% in under 2\\,s per scene against 26\\,s to 70\\,min for the others, while keeping the tracking accuracy of the underlying SLAM at up to 15 FPS. It also gives the lowest mass error on ABO-500 and on real captures of weighed objects, and its parameters drive the simulation of a mapped real room. Measuring three objects per scene chosen by the Gaussian process lowers the density and stiffness errors of the others by over 25\\%. Code is available at https://github.com/Lab-of-AI-and-Robotics/PhysMap.",
+      "authors": [
+        "Sibaek Lee",
+        "Seongbo Ha",
+        "Minchul Kang",
+        "Kyeongsu Kang",
+        "Hyeonwoo Yu"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.RO"
+      ],
+      "published": "2026-12-01T10:37:03+00:00",
+      "link": "https://arxiv.org/pdf/2612.01495v1",
+      "tags": [
+        "keyword:ovd-fusion"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "online Gaussian splatting SLAM answering open-vocabulary queries and fusing estimates under partial views",
+      "llm_evidence_cn": "在线高斯泼溅SLAM支持开放词汇查询并在部分视角下融合估计",
+      "llm_evidence": "在线高斯泼溅SLAM支持开放词汇查询并在部分视角下融合估计",
+      "canonical_evidence": "在线高斯泼溅SLAM支持开放词汇查询并在部分视角下融合估计",
+      "llm_tldr_en": "PhysMap extends online open-vocabulary 3D mapping beyond geometry by estimating per-object density, Young's modulus and Poisson's ratio from DINOv3 features, fusing uncertain estimates with category priors so maps stay reliable under blur and partial views.",
+      "llm_tldr_cn": "现有在线三维地图虽能重建几何并回答语言查询，却无法说明物体被推压时的物理响应，而已有物理参数估计方法多离线且依赖外观。本文提出PhysMap，一个在线高斯泼溅SLAM系统，利用同时用于开放词汇查询的DINOv3特征估计每个物体的密度、杨氏模量与泊松比，并将带标准差的估计与识别类别先验融合，使其在模糊和部分视角下依然可靠。交互实测值被当作类似相机的观测写入地图。该工作把物理属性纳入开放词汇在线建图，提升了交互场景的理解能力。",
+      "llm_tldr": "现有在线三维地图虽能重建几何并回答语言查询，却无法说明物体被推压时的物理响应，而已有物理参数估计方法多离线且依赖外观。本文提出PhysMap，一个在线高斯泼溅SLAM系统，利用同时用于开放词汇查询的DINOv3特征估计每个物体的密度、杨氏模量与泊松比，并将带标准差的估计与识别类别先验融合，使其在模糊和部分视角下依然可靠。交互实测值被当作类似相机的观测写入地图。该工作把物理属性纳入开放词汇在线建图，提升了交互场景的理解能力。",
+      "llm_tags": [
+        "query:ovd-fusion"
+      ],
+      "matched_query_tag": "query:ovd-fusion",
+      "matched_query_text": "open-vocabulary 3D semantic mapping for scene understanding",
+      "matched_requirement_id": "req-4",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2611.37348v1",
+      "source": "arxiv",
+      "title": "What Remains and What Is Missing? Learning Point Cloud Semantic Representations for Partial Observations",
+      "abstract": "Self-supervised learning (SSL) yields strong 3D point cloud representations, yet models are primarily evaluated on complete scenes. Robotic agents, by contrast, observe partial scenes due to limited viewpoints and occlusions, raising two questions: can these models (1) understand visible regions in partial inputs, and (2) infer what lies where points are missing without costly 3D completion? Because state-of-the-art 3D SSL methods rely on masked pretraining, one might expect them to handle incomplete point clouds naturally. Surprisingly, performance degrades sharply once points are absent. We show this stems from pretraining design rather than model or data scale: mask tokens reveal the geometry they should hide, compounded by suboptimal backbones and learning frameworks. We propose Lacuna, an SSL point cloud pretraining framework that addresses these issues by removing masked points and predicting their latent features directly from visible context. Using up to $4.8\\times$ fewer parameters and less pretraining data, Lacuna remains far more robust under missing points and predicts dense semantic features in unobserved regions without explicit completion.",
+      "authors": [
+        "Chun-Peng Chang",
+        "Shaoxiang Wang",
+        "Alain Pagani",
+        "Dariu Gavrila",
+        "Holger Caesar"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-11-27T12:22:53+00:00",
+      "link": "https://arxiv.org/pdf/2611.37348v1",
+      "tags": [
+        "keyword:ovd-fusion",
+        "query:ovd-fusion"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "point cloud semantic representations under partial observations and occlusions",
+      "llm_evidence_cn": "遮挡与部分观测下的点云语义表示学习",
+      "llm_evidence": "遮挡与部分观测下的点云语义表示学习",
+      "canonical_evidence": "遮挡与部分观测下的点云语义表示学习",
+      "llm_tldr_en": "Self-supervised 3D point cloud models degrade sharply on partial scenes caused by occlusion; the authors trace this to masked pretraining design where mask tokens leak hidden geometry, and propose pretraining fixes enabling semantic understanding of visible regions and inference of missing ones.",
+      "llm_tldr_cn": "现有三维点云自监督表示大多在完整场景上训练与评测，而机器人因视角受限和遮挡只能获得部分观测，性能随之骤降。作者分析发现，掩码预训练中的掩码token会泄露本应隐藏的几何信息，问题根源在预训练设计而非模型或数据规模。据此提出改进的预训练方案，使模型在点云缺失时仍能理解可见区域并推断缺失区域。该工作为遮挡条件下的三维语义感知提供了新的表示学习思路。",
+      "llm_tldr": "现有三维点云自监督表示大多在完整场景上训练与评测，而机器人因视角受限和遮挡只能获得部分观测，性能随之骤降。作者分析发现，掩码预训练中的掩码token会泄露本应隐藏的几何信息，问题根源在预训练设计而非模型或数据规模。据此提出改进的预训练方案，使模型在点云缺失时仍能理解可见区域并推断缺失区域。该工作为遮挡条件下的三维语义感知提供了新的表示学习思路。",
+      "llm_tags": [
+        "query:ovd-fusion"
+      ],
+      "matched_query_tag": "query:ovd-fusion",
+      "matched_query_text": "semantic segmentation of 3D point clouds and volumetric scenes",
+      "matched_requirement_id": "req-1",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.03265v1",
+      "source": "arxiv",
+      "title": "Human-in-the-Loop Dual-Branch Adaptation for Point Cloud Semantic Segmentation Under Domain Shift and Class Mismatch",
+      "abstract": "Deploying point cloud semantic segmentation models in real-world environments requires handling concurrent domain shift and class mismatch. However, existing methods typically focus on either known-class generalization or intra-domain label space expansion. To address this limitation, we propose Human-in-the-loop Dual-Branch Adaptation (HDBA), a framework that enables pre-trained models to jointly segment base and novel classes under domain shift. Guided by sparse point-level annotations on the test point cloud, HDBA employs two independent branches to accommodate the different adaptation requirements of base and novel classes and reduce their mutual interference. The base-class branch combines pre-trained classifier weights with scene-specific prototypes to preserve learned class knowledge. The novel-class branch constructs novel-class prototypes from human annotations and multiple prototypes for an auxiliary non-novel class using base-branch predictions. Both branches are iteratively optimized using superpoint-based adaptation objectives that extend point-level supervision and regularize feature distributions. HDBA then fuses dual-branch predictions using the auxiliary non-novel class probability to alleviate prediction bias caused by prototype discrepancies. The fused predictions are returned for user evaluation and further annotation, enabling progressive refinement. Experiments on bidirectional adaptation between S3DIS and ScanNetv2 demonstrate the effectiveness of HDBA in adapting pre-trained models to real-world environments.",
+      "authors": [
+        "Peng Zhang",
+        "Yixin Gu",
+        "Jinsheng Sun",
+        "Weiqing Li",
+        "Zhiyong Su"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-12-02T06:45:37+00:00",
+      "link": "https://arxiv.org/pdf/2612.03265v1",
+      "tags": [
+        "keyword:ovd-fusion",
+        "query:ovd-fusion"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "point cloud semantic segmentation with dual-branch adaptation to novel classes",
+      "llm_evidence_cn": "面向新类别的双分支点云语义分割自适应",
+      "llm_evidence": "面向新类别的双分支点云语义分割自适应",
+      "canonical_evidence": "面向新类别的双分支点云语义分割自适应",
+      "llm_tldr_en": "HDBA uses sparse test-time point annotations and two independent branches to adapt a pretrained point cloud segmentation model to both base and novel classes under domain shift.",
+      "llm_tldr_cn": "真实环境部署点云语义分割模型需同时应对域偏移与类别不匹配，现有方法仅关注已知类泛化或域内标签扩展。作者提出人在回路双分支自适应框架HDBA，借助测试点云上的稀疏点级标注，用两个独立分支分别适配基类与新类以减少相互干扰。实验表明该框架能让预训练模型在域偏移下同时分割基类与新类。该工作为开放类别点云分割的实际部署提供了可行方案。",
+      "llm_tldr": "真实环境部署点云语义分割模型需同时应对域偏移与类别不匹配，现有方法仅关注已知类泛化或域内标签扩展。作者提出人在回路双分支自适应框架HDBA，借助测试点云上的稀疏点级标注，用两个独立分支分别适配基类与新类以减少相互干扰。实验表明该框架能让预训练模型在域偏移下同时分割基类与新类。该工作为开放类别点云分割的实际部署提供了可行方案。",
+      "llm_tags": [
+        "query:ovd-fusion"
+      ],
+      "matched_query_tag": "query:ovd-fusion",
+      "matched_query_text": "semantic segmentation of 3D point clouds and volumetric scenes",
+      "matched_requirement_id": "req-1",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2611.37459v1",
+      "source": "arxiv",
+      "title": "PseudoWorld: 3D Pseudo-Supervision for Semantic Occupancy World Models",
+      "abstract": "3D semantic occupancy world models provide rich semantic and spatial scene understanding of the environment evolution. However, their training typically requires expensive human-labeled 3D semantic annotations derived from LiDAR data. Existing approaches that avoid manual 3D annotations rely on 2D supervision, which provides only indirect constraints on 3D geometry and therefore underperforms. We propose PseudoWorld, a novel framework that leverages foundation models to generate 3D semantic pseudo-labels from posed multi-view images, enabling semantic occupancy world model training without human annotations or LiDAR data. Our pseudo-labeling approach identifies moving objects through long-term motion segmentation and completes their 3D shapes. We employ hybrid-resolution supervision that captures fine object details and harness the per-voxel motion annotations to introduce motion-guided losses, which steer the training of a sparse occupancy world model. PseudoWorld achieves state-of-the-art performance for weakly-supervised occupancy prediction on the established Occ3D-nuScenes benchmark and outperforms prior 3D label-free methods for 4D semantic occupancy forecasting on both Occ3D-nuScenes and Occ3D-Waymo, without using LiDAR depth or 2D semantic labels. Project page: https://pseudoworld.cs.uni-freiburg.de.",
+      "authors": [
+        "Nicolas Schischka",
+        "Rohit Mohan",
+        "Abhinav Valada"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.RO"
+      ],
+      "published": "2026-11-27T13:44:43+00:00",
+      "link": "https://arxiv.org/pdf/2611.37459v1",
+      "tags": [
+        "keyword:ovd-fusion",
+        "query:ovd-fusion"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "3D semantic occupancy pseudo-supervision for volumetric scene understanding",
+      "llm_evidence_cn": "面向体素场景理解的三维语义占据伪监督",
+      "llm_evidence": "面向体素场景理解的三维语义占据伪监督",
+      "canonical_evidence": "面向体素场景理解的三维语义占据伪监督",
+      "llm_tldr_en": "PseudoWorld uses foundation models to generate 3D semantic pseudo-labels from posed multi-view images, enabling semantic occupancy world model training without human annotations or LiDAR.",
+      "llm_tldr_cn": "三维语义占据世界模型需要昂贵的LiDAR三维语义标注，而仅用二维监督对几何约束间接、效果有限。作者提出PseudoWorld，利用基础模型从带位姿的多视角图像生成三维语义伪标签，并通过长期运动分割与形状补全处理动态物体。实验表明无需人工标注或LiDAR即可训练语义占据模型，降低了体素场景语义理解的数据门槛。",
+      "llm_tldr": "三维语义占据世界模型需要昂贵的LiDAR三维语义标注，而仅用二维监督对几何约束间接、效果有限。作者提出PseudoWorld，利用基础模型从带位姿的多视角图像生成三维语义伪标签，并通过长期运动分割与形状补全处理动态物体。实验表明无需人工标注或LiDAR即可训练语义占据模型，降低了体素场景语义理解的数据门槛。",
+      "llm_tags": [
+        "query:ovd-fusion"
+      ],
+      "matched_query_tag": "query:ovd-fusion",
+      "matched_query_text": "semantic segmentation of 3D point clouds and volumetric scenes",
+      "matched_requirement_id": "req-1",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.03913v1",
+      "source": "arxiv",
+      "title": "DEAL: Dense Multi-Modal Alignment of Frozen Unimodal Encoders",
+      "abstract": "Self-supervised learning on spatial modalities, such as images and 3D point clouds, produces token features that capture rich spatial structure. However, existing cross-modal alignment methods typically operate on whole inputs, discarding fine-grained spatial information. We propose DEAL, a framework for dense cross-modal alignment that preserves spatial structure while keeping pretrained encoders frozen. DEAL maps tokens from both encoders into a shared space and models their interactions with a transformer, explicitly accounting for the absence of semantic overlap. Trained with dense soft-segmentation supervision, it predicts the degree of overlap between each spatial token and the content described by the other modality. We evaluate DEAL across image, text, and 3D encoders on segmentation, 3D localization, and dense feature quality. Across eight benchmarks, DEAL improves average mIoU from 49.5 to 54.6 over the strongest prior method, while retaining DINOv3's neighborhood purity. Thus, DEAL allows for dense cross-modal alignment and improves localization while preserving spatial structure. Our project page is available at https://ipsitmantri.github.io/deal/",
+      "authors": [
+        "Krishna Sri Ipsit Mantri",
+        "Huyen Vo",
+        "Isabel Valera",
+        "Zorah Lähner"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-12-02T14:28:56+00:00",
+      "link": "https://arxiv.org/pdf/2612.03913v1",
+      "tags": [
+        "keyword:ovd-fusion",
+        "query:ovd-fusion"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "dense cross-modal alignment of image and 3D point cloud token features",
+      "llm_evidence_cn": "图像与三维点云token特征的稠密跨模态对齐",
+      "llm_evidence": "图像与三维点云token特征的稠密跨模态对齐",
+      "canonical_evidence": "图像与三维点云token特征的稠密跨模态对齐",
+      "llm_tldr_en": "DEAL densely aligns frozen image and point cloud encoders in a shared token space with transformer interaction and soft-segmentation supervision, preserving fine spatial structure that whole-input alignment discards.",
+      "llm_tldr_cn": "现有跨模态对齐方法多在整体输入层面操作，丢失了细粒度空间信息。作者提出DEAL框架，在冻结单模态编码器的前提下将图像与点云token映射到共享空间，并用Transformer建模交互、以稠密软分割监督预测token级重叠程度。实验在图像、文本与三维点云等模态上验证了对齐效果，为多模态点云特征融合提供了可复用方法。",
+      "llm_tldr": "现有跨模态对齐方法多在整体输入层面操作，丢失了细粒度空间信息。作者提出DEAL框架，在冻结单模态编码器的前提下将图像与点云token映射到共享空间，并用Transformer建模交互、以稠密软分割监督预测token级重叠程度。实验在图像、文本与三维点云等模态上验证了对齐效果，为多模态点云特征融合提供了可复用方法。",
+      "llm_tags": [
+        "query:ovd-fusion"
+      ],
+      "matched_query_tag": "query:ovd-fusion",
+      "matched_query_text": "fusing multi-modal features into point cloud representations",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2611.38061v1",
+      "source": "arxiv",
+      "title": "CoHiD: Confidence-Aware Hyperbolic Image-to-LiDAR Distillation for LiDAR Representation Learning",
+      "abstract": "Learning robust LiDAR representations is critical for autonomous systems, yet dense 3D annotation is expensive and difficult to scale. Image-to-LiDAR distillation offers a scalable alternative by transferring semantic knowledge from pre-trained Vision Foundation Models without requiring annotated 3D data. However, existing approaches typically align corresponding image and LiDAR features in Euclidean space and treat visual supervision uniformly, despite substantial variation in semantic specificity and correspondence reliability. We introduce CoHiD, a confidence-aware image-to-LiDAR distillation framework that operates in hyperbolic space. Specifically, we embed cross-modal features in the unit Poincaré ball and use hyperbolic radial distance as a confidence proxy, emphasizing informative teacher signals while suppressing uncertain ones. We further perform distillation at three complementary scales. Pixel-to-point alignment transfers fine-grained visual information, superpixel-to-superpoint alignment promotes region-level semantic consistency and reduces sensitivity to individual correspondence errors, and global alignment preserves scene-level semantic context. Together, these components enable selective and structured transfer of semantic knowledge from pre-trained vision foundation models to LiDAR representations. Extensive experiments on five large-scale autonomous driving benchmark settings demonstrate improved downstream LiDAR semantic segmentation, together with stronger robustness under corruptions and cross-domain shifts.",
+      "authors": [
+        "Kaushik Roy",
+        "Saimunur Rahman",
+        "Sutharsan Mahendran",
+        "David Hall",
+        "Sagun Singh Shrestha",
+        "Peyman Moghadam"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.LG",
+        "cs.RO"
+      ],
+      "published": "2026-11-26T04:01:17+00:00",
+      "link": "https://arxiv.org/pdf/2611.38061v1",
+      "tags": [
+        "keyword:ovd-fusion",
+        "query:ovd-fusion"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "Cross-modal image-to-LiDAR feature alignment and distillation into point cloud representations",
+      "llm_evidence_cn": "跨模态图像到LiDAR特征对齐并蒸馏进点云表征",
+      "llm_evidence": "跨模态图像到LiDAR特征对齐并蒸馏进点云表征",
+      "canonical_evidence": "跨模态图像到LiDAR特征对齐并蒸馏进点云表征",
+      "llm_tldr_en": "CoHiD transfers semantic knowledge from vision foundation models to LiDAR by embedding cross-modal features in hyperbolic space with confidence-aware alignment, avoiding costly dense 3D annotation while improving representation quality.",
+      "llm_tldr_cn": "密集三维标注昂贵且难以扩展，图像到LiDAR蒸馏可复用预训练视觉基础模型的语义知识，但现有方法多在欧氏空间对齐图像与LiDAR特征，并忽略语义具体性与对应可靠性的差异。作者提出CoHiD置信度感知蒸馏框架，将跨模态特征嵌入单位庞加莱球，在双曲空间中按置信度加权对齐。实验表明该方法提升了LiDAR表征学习的效果与鲁棒性，为无标注条件下的跨模态点云表征学习提供了新思路。",
+      "llm_tldr": "密集三维标注昂贵且难以扩展，图像到LiDAR蒸馏可复用预训练视觉基础模型的语义知识，但现有方法多在欧氏空间对齐图像与LiDAR特征，并忽略语义具体性与对应可靠性的差异。作者提出CoHiD置信度感知蒸馏框架，将跨模态特征嵌入单位庞加莱球，在双曲空间中按置信度加权对齐。实验表明该方法提升了LiDAR表征学习的效果与鲁棒性，为无标注条件下的跨模态点云表征学习提供了新思路。",
+      "llm_tags": [
+        "query:ovd-fusion"
+      ],
+      "matched_query_tag": "query:ovd-fusion",
+      "matched_query_text": "fusing multi-modal features into point cloud representations",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2611.38902v1",
+      "source": "arxiv",
+      "title": "ViCam3D: Geometry-Supervised Virtual Cameras for Text-3D Scene Retrieval",
+      "abstract": "Text-3D scene retrieval requires bridging the profound modality gap between natural language and unstructured point clouds. While rendering virtual views offers a promising bridge to leverage powerful pretrained image-text models, the retrieval value of these views strictly depends on which scene surfaces they expose. We present ViCam3D (Virtual Cameras for 3D), a geometry-supervised camera pipeline for bidirectional text-3D scene retrieval. To capture discriminative views without manual annotations, ViCam3D initializes a budgeted camera set via Greedy Surface Coverage and refines their poses using a lightweight network trained to maximize geometric coverage and observation entropy. By rendering these refined views and encoding them with frozen EVA-CLIP, we construct a reusable visual index that completely bypasses per-scene neural representation fitting. A direction-specific score normalization interface then enables seamless, training-free fusion with existing 3D retrievers. Evaluated on the CrossOver ScanNet and 3RScan validation galleries under a compact 12-view budget, our fused macro Rsum3 reaches 86.38 for text-to-scene and 77.53 for scene-to-text. Furthermore, comprehensive evaluations across seven retriever families reveal a key insight: while ensembling pure 2D models yields redundant visual features, fusing our geometry-aware index with 3D-native retrievers unlocks broad and significant complementary gains.",
+      "authors": [
+        "Tengjia Kang",
+        "Fanghui Sun",
+        "Jilong Zhang",
+        "He Hao",
+        "Xingchen Chen",
+        "Bairui Luan",
+        "Ying Ma"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.IR"
+      ],
+      "published": "2026-11-28T15:19:19+00:00",
+      "link": "https://arxiv.org/pdf/2611.38902v1",
+      "tags": [
+        "keyword:ovd-fusion",
+        "query:ovd-fusion"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "aligns language and point cloud representations via rendered views for text-3D scene retrieval",
+      "llm_evidence_cn": "通过渲染视图对齐语言与点云表示以进行文本-三维场景检索",
+      "llm_evidence": "通过渲染视图对齐语言与点云表示以进行文本-三维场景检索",
+      "canonical_evidence": "通过渲染视图对齐语言与点云表示以进行文本-三维场景检索",
+      "llm_tldr_en": "ViCam3D bridges the modality gap between language and unstructured point clouds by learning geometry-supervised virtual camera poses that expose discriminative surfaces for image-text model encoding.",
+      "llm_tldr_cn": "文本到三维场景检索面临自然语言与无结构点云之间的模态鸿沟，而虚拟视图的检索价值取决于其暴露的场景表面。作者提出ViCam3D，先用贪心表面覆盖初始化相机集合，再用轻量网络优化位姿以最大化几何覆盖与观测熵，并将渲染视图输入冻结的图像-文本模型编码。实验表明该几何监督的相机流程能有效提升双向文本-三维检索性能。其贡献在于为点云与视觉语言嵌入的对齐提供了无需人工标注的视图选择方案。",
+      "llm_tldr": "文本到三维场景检索面临自然语言与无结构点云之间的模态鸿沟，而虚拟视图的检索价值取决于其暴露的场景表面。作者提出ViCam3D，先用贪心表面覆盖初始化相机集合，再用轻量网络优化位姿以最大化几何覆盖与观测熵，并将渲染视图输入冻结的图像-文本模型编码。实验表明该几何监督的相机流程能有效提升双向文本-三维检索性能。其贡献在于为点云与视觉语言嵌入的对齐提供了无需人工标注的视图选择方案。",
+      "llm_tags": [
+        "query:ovd-fusion"
+      ],
+      "matched_query_tag": "query:ovd-fusion",
+      "matched_query_text": "open vocabulary 3D semantic fusion methods that align vision language embeddings with point clouds or radiance fields",
+      "matched_requirement_id": "req-7",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2611.39378v1",
+      "source": "arxiv",
+      "title": "Gen3DOrient: Generative Modeling of 3D-Structured Latents for Object Orientation",
+      "abstract": "Analysis-by-synthesis has long been a fundamental approach to 3D perception, enabling geometric reasoning by rendering and comparing hypotheses against visual observations. However, its reliance on explicit 3D representations and rendering assumptions has limited its applicability to diverse, unseen objects. Recent advances in visual foundation models and generative modeling offer an opportunity to revisit this classical paradigm. In this paper, we propose Gen3DOrient, a generative approach to 3D object parsing through canonically aligned, 3D-structured latents. Instead of directly predicting geometric annotations, Gen3DOrient learns canonical 3D feature volumes from multi-view images through differentiable feature rendering supervision. Then we train an image-conditioned flow matching model to generate these representations from a single image. The resulting latents enable analysis-by-synthesis in feature space, where object orientations are inferred through render-and-compare optimization. We evaluate Gen3DOrient on zero-shot absolute orientation and relative rotation estimation across diverse out-of-distribution benchmarks, demonstrating strong generalization to unseen objects and visual domains.",
+      "authors": [
+        "Zhiyuan Zhang",
+        "Guofeng Zhang",
+        "Jieneng Chen",
+        "Adam Kortylewski",
+        "Alan Yuille",
+        "Xingrui Wang"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-11-29T06:11:09+00:00",
+      "link": "https://arxiv.org/pdf/2611.39378v1",
+      "tags": [
+        "keyword:ovd-fusion",
+        "query:ovd-fusion"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "multi-view images fused into canonical 3D feature volumes via differentiable rendering",
+      "llm_evidence_cn": "多视图图像经可微渲染融合为规范三维特征体",
+      "llm_evidence": "多视图图像经可微渲染融合为规范三维特征体",
+      "canonical_evidence": "多视图图像经可微渲染融合为规范三维特征体",
+      "llm_tldr_en": "Gen3DOrient learns canonically aligned 3D feature volumes from multi-view images via differentiable feature rendering supervision, enabling generative 3D object orientation parsing.",
+      "llm_tldr_cn": "基于分析合成的三维感知依赖显式三维表示与渲染假设，难以泛化到多样未见物体。作者提出Gen3DOrient，从多视图图像学习规范对齐的三维结构化特征体，并用可微特征渲染进行监督，而非直接预测几何标注。实验表明该生成式方法能对未见物体进行稳健的三维朝向解析。该工作为利用视觉基础模型与生成建模进行三维物体理解提供了新范式。",
+      "llm_tldr": "基于分析合成的三维感知依赖显式三维表示与渲染假设，难以泛化到多样未见物体。作者提出Gen3DOrient，从多视图图像学习规范对齐的三维结构化特征体，并用可微特征渲染进行监督，而非直接预测几何标注。实验表明该生成式方法能对未见物体进行稳健的三维朝向解析。该工作为利用视觉基础模型与生成建模进行三维物体理解提供了新范式。",
+      "llm_tags": [
+        "query:ovd-fusion"
+      ],
+      "matched_query_tag": "query:ovd-fusion",
+      "matched_query_text": "multi-view semantic fusion for open-vocabulary 3D maps",
+      "matched_requirement_id": "req-6",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    }
+  ]
+}
